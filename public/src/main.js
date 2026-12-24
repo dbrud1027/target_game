@@ -268,7 +268,7 @@ addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (screen === 'playing') camera.wheel(wheelNotches(e, browserZoom(window)), performance.now() / 1000);
+    if (screen === 'playing') camera.wheel(wheelNotches(e, window.top === window ? browserZoom(window) : 1), performance.now() / 1000);
   },
   { passive: false },
 );

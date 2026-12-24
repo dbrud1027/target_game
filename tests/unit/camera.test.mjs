@@ -105,6 +105,16 @@ test('한 칸을 잘게 나눠 보내는 정밀 휠도 한 칸에 정확히 한 
       assert.equal(camera.position, 20 - i, `${pieces}조각`);
     }
   }
+  for (const zoom of [0.8, 0.9, 1, 1.1, 1.25, 1.5, 2]) {
+    for (const pieces of [4, 8]) {
+      const camera = new FloorCamera(30, 20);
+      const size = wheelNotches({ wheelDeltaY: -Math.trunc(120 / pieces / zoom), deltaMode: 0 }, zoom); // 브라우저는 소수점을 버린다
+      for (let i = 1; i <= 4; i++) {
+        run(camera, notches(pieces, 0.012, size), 0.6);
+        assert.equal(camera.position, 20 - i, `확대 ${zoom * 100}% ${pieces}조각`);
+      }
+    }
+  }
   const slow = new FloorCamera(30, 0);
   run(slow, notches(3, 0.3, 1 / 3));
   assert.equal(slow.position, 1, '천천히 나눠 굴려도 모여서 한 층');

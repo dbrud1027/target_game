@@ -37,10 +37,11 @@ export class FloorCamera {
     // 확대 비율을 정확히 알 수 없는 브라우저에서도, 따로 굴린 한 칸이 무시되지는 않게 한다.
     const alone = idle > CAMERA.notchReset && Math.abs(notches) >= CAMERA.minNotch;
     this.partial += alone ? Math.sign(notches) * Math.max(1, Math.abs(notches)) : notches;
-    const whole = Math.trunc(this.partial + Math.sign(this.partial) * 0.01); // 부동소수점 오차 흡수
+    // 브라우저가 조각마다 소수점을 버려서 한 칸이 0.9 정도로 모이기도 한다
+    const whole = Math.trunc(this.partial + Math.sign(this.partial) * 0.12);
     if (whole === 0) return;
     this.partial -= whole;
-    if (Math.abs(this.partial) < 0.02) this.partial = 0;
+    if (Math.abs(this.partial) < 0.12) this.partial = 0;
 
     const direction = Math.sign(whole);
     const sameWay = direction === Math.sign(this.target - this.position) || this.target === this.position;
