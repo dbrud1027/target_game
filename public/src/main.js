@@ -5,9 +5,10 @@ import { Sound } from './audio.js';
 import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
 import { DOT, FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
+import { Ending } from './ending.js';
 import { partCenter } from './geometry.js';
 import { Guide } from './guide.js';
-import { loadImages } from './images.js';
+import { images, loadImages } from './images.js';
 import { setup as setupLight } from './light.js';
 import { setupOptions } from './options.js';
 import { isCulprit, render } from './render.js';
@@ -34,7 +35,6 @@ let camera;
 let debt = 0; // 아직 계산하지 않은 시간
 let last = performance.now();
 let clock = 0;
-let endingLeft = 0;
 let curtain = 0; // 타이틀에서 넘어온 뒤 걷히는 어둠
 let startedAt = 0;
 let pausedAt = 0;
@@ -44,6 +44,7 @@ const sound = new Sound();
 const director = new Director(sound);
 const ambience = new Ambience(sound);
 const title = new Title();
+const ending = new Ending(sound);
 
 function saveBest(level) {
   if (level <= best) return;
@@ -70,10 +71,11 @@ function show(next) {
   const overlay = next !== 'playing' && next !== 'ending';
   if (overlay) aim.release();
   $('screen').hidden = !overlay;
-  $('screen').classList.toggle('clear', next === 'title');
+  $('screen').classList.toggle('clear', next === 'title' || next === 'result');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== next;
   $('hud').hidden = next === 'guide' || onTitle();
   document.body.classList.toggle('playing', !overlay);
+  document.body.classList.toggle('ending', next === 'ending' || next === 'result'); // 게임 정보가 사라지고 연출만 남는다
   sound.scene(next === 'ending' ? 'playing' : next); // 옵션 창에서는 열기 전의 소리가 그대로 이어진다
 }
 
@@ -88,6 +90,7 @@ function newGame() {
   camera = new FloorCamera(game.floors.length, Math.floor(game.floors.length / 2));
   director.reset();
   ambience.reset();
+  ending.reset();
   debt = 0;
   $('hud-feed').replaceChildren();
   $('banner').replaceChildren();
@@ -150,7 +153,7 @@ function start() {
 function showResult() {
   const { reason } = game.over;
   const { level } = game.params;
-  saveBest(level);
+  if (!game.rehearsal) saveBest(level);
   $('result-level').textContent = `레벨 ${level}`;
   $('result-reason').textContent = {
     wiped: '야근하던 직원이 모두 사라졌습니다.',
@@ -448,17 +451,14 @@ function gameFrame(dt) {
   sound.listen(camera.position);
 
   if (screen === 'playing' && game.over) {
-    endingLeft = game.over.reason === 'wiped' ? 1.5 : 1.1; // 마지막 장면을 보여준 뒤 결과로
+    ending.start(game.over.reason);
     show('ending');
-  } else if (screen === 'ending') {
-    endingLeft -= dt;
-    if (endingLeft <= 0) {
-      director.scare = null;
-      showResult();
-    }
   }
+  ending.update(dt);
+  if (screen === 'ending' && ending.ready) showResult();
   updateHud();
-  render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? aim : null });
+  if (!ending.covered) render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? aim : null });
+  ending.draw(ctx, view, dpr);
   if (curtain > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgb(0 0 0 / ${curtain})`;
@@ -496,8 +496,17 @@ if (debug) {
     get screen() { return screen; },
     director,
     title,
+    ending,
     aim,
     sound,
+    // 새 게임을 바로 게임 오버로 끝낸다. 엔딩 시안을 고르는 화면(endings.html)이 그림을 바꿔 끼워 쓴다
+    finish(reason, art = {}) {
+      Object.assign(images, art);
+      start();
+      game.rehearsal = true; // 최고 기록에 남기지 않는다
+      game.over = { reason };
+      game.events.push({ type: 'over', reason, kind: 0 });
+    },
     // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
     locate(id, part = 'body') {
       const a = game.actors.find((b) => b.id === id);

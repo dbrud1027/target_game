@@ -344,6 +344,83 @@ def title(name):
     return save(name, a)
 
 
+ENDING = {'end_wiped': 1, 'end_fired': 1}  # 게임에 넣을 엔딩 일러스트의 시안 번호
+
+
+def paint(name):
+    """엔딩 일러스트를 회색, 살색, 피, 붉은 글씨만으로 옮긴다"""
+    from scipy.ndimage import binary_dilation, gaussian_filter, label, maximum_filter, median_filter, minimum_filter
+
+    rgb = shrink(name, 960, 540)
+    r, g, b = (rgb[..., k].astype(int) for k in range(3))
+    a = px.quantize(rgb, range(GREYS))
+    for part, colours in [((r - b >= 5) & (r > 95), px.SKIN[:4]), ((g - r > 45) & (b - r > 60), [px.BLOOD]), (r - g > 70, px.HUE['executive'][2:3])]:
+        a = np.where(part, px.quantize(rgb, colours), a)
+    a = tidy(a, 1)
+    # 어두운 하늘과 벽은 두 색 사이에서 얼룩지므로, 경계로 둘러싸인 넓은 면마다 둘레의 평균 색으로 고르게 칠한다
+    smooth = np.stack([median_filter(rgb[..., k].astype(float), 5) for k in range(3)], -1)
+    light = smooth.sum(2)
+    faces, n = label((a <= 3) & (maximum_filter(light, 3) - minimum_filter(light, 3) <= 7))
+    for k in np.flatnonzero(np.bincount(faces.ravel())[1:] > 1500) + 1:
+        face = (faces == k).astype(float)
+        near = gaussian_filter(face, 22) + 1e-6
+        even = np.stack([gaussian_filter(smooth[..., c] * face, 22) / near for c in range(3)], -1)
+        if np.ptp(np.percentile(even[faces == k].sum(1), [2, 98])) < 9:  # 밝기가 거의 같은 면은 한 가지 색으로
+            even[:] = np.median(even[faces == k], 0)
+        part = binary_dilation(faces == k, iterations=2) & (a <= 3) & (np.abs(light - even.sum(2)) <= 9)
+        a = np.where(part, px.quantize(even, range(GREYS)), a)
+    return stamp(a)
+
+
+FIRED = """
+..#...#.#..........
+#####.#.#..#######.
+......#.#........#.
+.###..#.#........#.
+#...#.###........#.
+#...#.#.#....#...#.
+.###..#.#....#.....
+......#.#....#.....
+......#.#.#########
+""".split()
+
+
+def stamp(a):
+    """해고장의 붉은 글씨는 작아서 뭉개지므로, 종이만 남기고 도트로 적은 '해고'를 다시 찍는다"""
+    red = px.HUE['executive'][2]
+    ys, xs = np.nonzero(a == red)
+    if len(ys) < 20:
+        return a
+    a = a.copy()
+    box = a[ys.min() - 2 : ys.max() + 3, xs.min() - 2 : xs.max() + 3]
+    white = np.bincount(box[(box >= GREYS - 3) & (box < GREYS)]).argmax()
+    box[np.isin(box, [red, *px.SKIN[:4]])] = white
+    top, left = (ys.min() + ys.max() + 1 - len(FIRED)) // 2, (xs.min() + xs.max() + 1 - len(FIRED[0])) // 2
+    for y, row in enumerate(FIRED):
+        for x, dot in enumerate(row):
+            if dot == '#':
+                a[top + y, left + x] = red
+    return a
+
+
+def draft(name):
+    """기획자가 고를 엔딩 시안. 고르는 화면(public/endings.html)에서만 쓴다"""
+    folder = px.ROOT / 'public' / 'endings'
+    folder.mkdir(exist_ok=True)
+    px.to_image(paint(name)).save(folder / f'{name}.png', optimize=True)
+    return {}
+
+
+def hand(name):
+    images = [i for i, _ in px.split(px.indexed(px.snap(px.load(name), 8), range(GREYS)), 1, 2)]
+    return pack(name, images, ['open', 'grab'], 2)
+
+
+def bars(name):
+    a = px.indexed(px.snap(px.load(name), 4), range(GREYS))[:540, :960]
+    return save(name, np.pad(a, ((540 - a.shape[0], 0), (960 - a.shape[1], 0)), mode='edge'))  # 옆으로 이어 붙일 수 있게 꼭 맞춘다
+
+
 def logo(name):
     a = px.indexed(px.snap(px.load(name), 8))
     ys, xs = np.nonzero(a != px.CLEAR)
@@ -452,8 +529,12 @@ def bullet(name):
 
 
 def job(name):
-    if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, 'option': icon, 'mark': icon, **dict.fromkeys(KEYS, button)}):
+    if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, 'end_hand': hand, 'end_bars': bars, 'option': icon, 'mark': icon, **dict.fromkeys(KEYS, button)}):
         return special[name](name)
+    if name in ENDING:
+        return save(name, paint(f'{name}_{ENDING[name]}'))
+    if name[:-2] in ENDING:
+        return draft(name)
     if name == 'staff':
         return staff()
     if name == 'lamps':
@@ -486,7 +567,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', 'option', 'mark', *KEYS]
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', 'option', 'mark', 'end_hand', 'end_bars', *ENDING, *KEYS]
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):

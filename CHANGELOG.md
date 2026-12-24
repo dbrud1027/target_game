@@ -2,6 +2,35 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 23:57 · 게임 오버 연출 고도화: 전멸하면 괴물의 손이 화면을 덮치고, 오사 3번이면 감옥 창살이 내려온 뒤 화면이 꺼졌다가 엔딩 일러스트가 떠오름. 일러스트 시안 3장씩과 고르는 화면(/endings.html), 연출 효과음 추가
+
+- 게임이 끝나는 순간을 더 인상적으로 만들고, 기획자가 엔딩 일러스트를 고를 수 있게. 지금은 임시로 둘 다 1번을 넣어 둠. 규칙은 그대로라 승률 변화 없음
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/prompts.mjs`
+  - 추가: `public/endings.html`
+  - 추가: `public/endings/end_fired_1.png`
+  - 추가: `public/endings/end_fired_2.png`
+  - 추가: `public/endings/end_fired_3.png`
+  - 추가: `public/endings/end_wiped_1.png`
+  - 추가: `public/endings/end_wiped_2.png`
+  - 추가: `public/endings/end_wiped_3.png`
+  - 추가: `public/sprites/end_bars.png`
+  - 추가: `public/sprites/end_fired.png`
+  - 추가: `public/sprites/end_hand.png`
+  - 추가: `public/sprites/end_wiped.png`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/director.js`
+  - 추가: `public/src/ending.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/render.js`
+  - 수정: `public/src/sheets.js`
+  - 수정: `public/src/skin.js`
+  - 수정: `public/src/synth.js`
+  - 수정: `public/style.css`
+  - 추가: `tests/e2e/ending.test.mjs`
+
 ## 2026-12-24 23:36 · 무고한 희생 글자를 1초로 줄임, 직원의 피가 터질 때 촥 뿌려지는 소리 추가, 버튼 소리를 키보드와 다른 낮은 음으로 변경. 바쁠 때 가끔 실패하던 테스트 하나도 고침
 
 - 글자가 오래 남고, 피가 터지는 순간이 밋밋하고, 버튼과 키보드 소리가 비슷해서. 규칙은 그대로라 승률 변화 없음

@@ -2,7 +2,6 @@
 // 앞쪽 함수(도트)는 도트 그림판에 정수 좌표로, 뒤쪽 함수(조준경과 글자)는 화면 해상도 그대로 논리 픽셀 좌표로 그린다.
 import { DOT, FLOOR, ROOMS, VIEW } from './config.js';
 import { footY, pose } from './geometry.js';
-import { HITS } from './hitmasks.js';
 import { images, layer, sprite } from './images.js';
 import { SHEETS } from './sheets.js';
 
@@ -258,23 +257,6 @@ export function cue(ctx, width, side, strength) {
   ctx.globalAlpha = Math.min(1, strength);
   text(ctx, up ? '▲' : '▼', width / 2, up ? 20 : VIEW.h - 8, 16, '#ffd9d2', 'center');
   ctx.globalAlpha = 1;
-}
-
-// 전원이 죽었을 때 화면을 덮치는 괴물. 머리를 가운데 두고 순식간에 다가온다
-export function jumpscare(ctx, width, { age, kind }) {
-  const near = Math.min(1, age / 0.3);
-  const sheet = `m_${ROOMS[kind].id}`;
-  const [x, y] = HITS[sheet].charge.headAt;
-  rect(ctx, `rgb(3 3 6 / ${near})`, 0, 0, width, VIEW.h);
-  ctx.save();
-  ctx.translate(width / 2 + Math.sin(age * 70) * 5, VIEW.h * 0.46 + Math.sin(age * 93) * 3);
-  const zoom = 0.7 + near * near * 1.7;
-  ctx.scale(zoom, zoom);
-  ctx.filter = 'brightness(2.6)'; // 검은 몸이 검은 화면에 묻히지 않게
-  sprite(ctx, sheet, 'charge', -x, y);
-  ctx.filter = 'none';
-  sprite(ctx, sheet, 'charge', -x, y, { glow: true });
-  ctx.restore();
 }
 
 // 조준점. recoil 은 방금 쐈으면 1, 잠시 뒤 0. 튕기며 벌어지지만 가운데는 움직이지 않는다. marker 는 맞혔다는 표시

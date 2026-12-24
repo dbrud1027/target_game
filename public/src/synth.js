@@ -436,6 +436,30 @@ const shutter = (seed) => {
   return draw(1.5, 0.92, (t) => hits.reduce((v, [at, g]) => v + ring(t - at, slat) * g, 0) + ring(t - 0.7, slam) * 1.4);
 };
 
+// 게임 오버: 괴물의 손이 바람을 가르며 다가온다. 코앞(0.52초)에서 가장 커졌다가 뚝 끊긴다
+const swoop = (seed) => {
+  const r = dice(seed);
+  const [wind, low] = [new Filter(1.1), new Filter(0.8)];
+  return draw(0.62, 0.92, (t) => {
+    const near = Math.min(1, t / 0.52) ** 2.4;
+    return (wind.run(r() * 2 - 1, 180 + 1500 * near).band * 1.8 + low.run(r() * 2 - 1, 70 + 160 * near).low * 5) * near * Math.min(1, (0.62 - t) / 0.08);
+  });
+};
+
+// 감옥 창살: 사슬이 풀리며 미끄러져 내려오는 소리와, 바닥에 꽂히는 무거운 쇳소리
+const gateFall = (seed) => {
+  const r = dice(seed);
+  const rail = new Filter(1.4);
+  const links = Array.from({ length: 13 }, (_, n) => [0.36 * (n / 13) ** 0.6, between(r, 0.8, 1.25), between(r, 0.4, 0.9)]);
+  return draw(0.42, 0.75, (t) => links.reduce((v, [at, k, g]) => v + ring(t - at, [[1240 * k, 0.012, 0.8], [2710 * k, 0.008, 0.6], [480 * k, 0.014, 0.5]]) * g, 0) + rail.run(r() * 2 - 1, 700 + 1500 * t).band * t * 2.2);
+};
+const gateSlam = (seed) => {
+  const r = dice(seed);
+  const crash = new Filter();
+  const iron = [[61, 0.16, 2.4], [148, 0.5, 1], [211, 0.7, 0.8], [397, 0.6, 0.6], [633, 0.45, 0.5], [1047, 0.3, 0.4], [1720, 0.16, 0.35], [2630, 0.08, 0.3]];
+  return draw(2.6, 0.97, (t) => Math.tanh((ring(t, iron) + ring(t - 0.15, iron) * 0.32 + ring(t - 0.29, iron) * 0.14 + crash.run(r() * 2 - 1, 500 + 6000 * fade(t, 0.03)).low * fade(t, 0.06) * 3) * 0.8));
+};
+
 // 폭주를 모으는 소리: 숨을 들이마시듯 부풀어 오른다
 const charge = (seed) => {
   const r = dice(seed);
@@ -540,6 +564,7 @@ export const RECIPES = {
   groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
   spray1: () => spray(1), spray2: () => spray(2), spray3: () => spray(3), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
   boom: () => boom(1), shutter: () => shutter(1), charge: () => charge(1), thunder1: () => thunder(1), thunder2: () => thunder(2),
+  swoop: () => swoop(1), gateFall: () => gateFall(1), gateSlam: () => gateSlam(1),
   descend: () => descend(1), toll, second, elevator,
   phone, printer: () => printer(1), paper1: () => paper(1), paper2: () => paper(2), chair: () => creak(1, 62, 0.5), wood: () => creak(2, 31, 0.9),
   drip: () => drip(1), cup: () => cup(1), beep, arcade, can: () => can(1), book: () => book(1), bubbles: () => bubbles(1),

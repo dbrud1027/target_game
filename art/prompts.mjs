@@ -29,6 +29,29 @@ Absolutely no text, letters, numbers or logos anywhere, monitors show only plain
 const TITLE_GRID = 'The whole picture must read as a grid of 960 x 540 big pixels, each exactly 4 real pixels wide.';
 const LOGO = `Create a game LOGO: the single word OVERTIME in capital letters, spelled exactly O-V-E-R-T-I-M-E, on one line, perfectly readable, as lineless pixel art lettering for a quiet horror game about office workers who turn into shadow monsters at night. Flat front view, centred, filling about 90% of the width. No other words, no tagline.`;
 
+// 엔딩 일러스트. 결과 글자와 버튼이 화면 가운데에 겹치므로 그 자리를 비워 둔다
+const ENDING_SPACE = `VERY IMPORTANT LAYOUT RULE: white text is printed over the middle of the picture later. The central area, from 28% to 72% of the width and from 24% to 74% of the height, must stay calm, dark and almost empty (plain night sky, plain wall or plain floor in near-black tones). Everything that matters sits in the bottom quarter and in the left and right quarters of the picture.`;
+const BLOOD_COLOUR = 'The blood is ONE flat pure neon cyan (#00e5ff) without any shading, clearly the brightest and only saturated colour of the picture, in chunky splashes, drips and pools with small square droplets.';
+const WIPED = `Create an ENDING illustration of a quiet pixel art horror game, 16:9, one finished scene. Story: the lonely sniper who guarded an office tower from a rooftop across the street has been taken by a black shadow monster. NOBODY is left. Only the sniper's long black precision rifle with its big telescopic scope and slim silencer lies abandoned on the flat concrete rooftop floor, in and beside a big splash of neon cyan blood. Silence after something terrible. No body, no person, no text.
+The rifle is large, complete, anatomically correct and instantly readable: stock, trigger, scope, long barrel, silencer, near-black with thin cold #767d8a moonlight edges.
+${BLOOD_COLOUR}
+${ENDING_SPACE}
+Colour: greys down to true black with strong contrast, slight cold blue moonlight.`;
+const FIRED = `Create an ENDING illustration of a quiet pixel art horror game, 16:9, one finished scene. Story: a sniper hired by a company shot three innocent people by mistake and has been fired. The sniper stands with the BACK turned to us, alone and defeated: long dark coat (#1c1f26 with a few #3b4250 edges), collar up, short black hair, head hanging, shoulders dropped, the face is not visible. One arm hangs down and the black-gloved hand holds a crumpled white DISMISSAL LETTER, clearly visible against the dark, with only the two Korean syllables "해고" stamped on it in red (#ff4a3d). This is the only writing in the whole picture.
+Behind the sniper, nearer to us, exactly THREE dead office workers lie motionless on the ground: ordinary slim adults, black hair, pale empty faces without eyes, nose or mouth or faces turned away, near-black suits with small white collars, one of them a woman with a ponytail. Realistic slim proportions, natural collapsed poses. Around them pools and splashes of blood. Sad and quiet rather than gory: no wounds, no open flesh.
+${BLOOD_COLOUR}
+${ENDING_SPACE}
+Colour: greys down to true black with strong contrast, slight cold blue moonlight, the white letter and the cyan blood are the two things that catch the eye.`;
+const ending = (story, refs, composition) => ({
+  size: '3840x2160', refs,
+  prompt: `${story}
+Composition: ${composition}
+${story === FIRED ? TITLE_STYLE : STYLE}
+${TITLE_GRID}`,
+});
+const WIPED_REFS = ['raw:title', 'raw:sniper', 'raw:story', 'raw:fx_blood'];
+const FIRED_REFS = ['raw:title', 'raw:sniper', 'raw:staff_base', 'raw:fx_blood'];
+
 export const PROMPTS = {
   staff_base: {
     size: '1536x1024', refs: ['raw:guide_staff'],
@@ -293,5 +316,29 @@ Each big pixel is exactly 4 real pixels wide.`,
 Colour: greys and black only, except the blue lamp.
 ${STYLE}
 Fills the entire picture edge to edge. The whole picture must read as a grid of 540 x 180 big pixels, each about 7 real pixels wide.`,
+  },
+  end_wiped_1: ending(WIPED, WIPED_REFS, `seen from standing height, looking straight across the rooftop. The concrete floor fills the bottom 30%. The rifle lies flat on it across the lower left half, muzzle pointing right, and the cyan blood is splashed over the floor around the stock and drips over the low parapet on the lower right. Beyond the parapet, at the far left and far right edges, dark tower silhouettes with a few dead windows frame a wide empty night sky; in one window of the right tower a single round white eye looks back at us.`),
+  end_wiped_2: ending(WIPED, WIPED_REFS, `seen straight from ABOVE, a bird's-eye view of the rooftop floor made of large dark concrete slabs with thin joints and a few cracks. The rifle lies diagonally in the lower left corner area. From it a wide smeared trail of cyan blood, with two dragged handprints and streaks of clawing fingers, runs along the bottom edge and up the right side, and vanishes under the huge black shadow of a clawed monster hand that reaches in from the right edge. Some spent brass cartridge cases lie scattered at the lower left. Moonlight falls faintly from the upper left.`),
+  end_wiped_3: ending(WIPED, WIPED_REFS, `seen from very low, the camera almost lying on the rooftop floor. In the foreground the rifle lies huge across the whole bottom edge, its scope at the lower left turned towards us; in the round scope lens a tiny white monster eye is reflected. A pool of cyan blood spreads under it towards the right, and cyan footprints lead away to the right edge, where the open steel door of a stair hut stands with darkness inside and one cyan handprint on it. At the left edge the open metal rifle case and a railing. Large pale moon behind thin clouds high in the upper left corner.`),
+  end_fired_1: ending(FIRED, FIRED_REFS, `the empty street in front of the office tower at night, light rain. The sniper stands in the right quarter of the picture, full figure about 45% of the picture height, seen from behind, facing away towards the dark street, the letter in the left hand. The three bodies lie along the bottom quarter from the left edge to the middle, in wet pavement with puddles that mirror the cyan. At the left edge the dark tower entrance; one street lamp at the far right throws a weak pale cone over the sniper.`),
+  end_fired_2: ending(FIRED, FIRED_REFS, `inside the long dark office. The sniper stands in the left quarter of the picture, full figure about 50% of the picture height, seen from behind, in front of a tall floor-to-ceiling window with the sleeping city and pale moonlight outside, the letter in the right hand. Moonlight throws the long shadow of the sniper across the floor towards us. The three bodies lie on the floor along the bottom quarter from the middle to the right edge, between overturned office chairs and scattered paper; behind them on the right a dark wall with one big cyan splash that drips.`),
+  end_fired_3: ending(FIRED, FIRED_REFS, `the flat rooftop at night, large pale moon low in the upper right corner. The sniper SITS hunched on the low parapet in the right quarter, seen from behind, feet over the edge towards the sleeping city, the letter hanging from the right hand, the rifle leaning beside. The three bodies lie on the rooftop floor along the bottom quarter, from the left edge to the lower middle, on one connected pool of cyan blood that slowly runs towards the sniper. A thin railing and a radio mast at the far left.`),
+  end_hand: {
+    size: '3840x2160', refs: ['raw:m_office', 'raw:title'],
+    prompt: `Create a sprite sheet with exactly TWO pictures side by side, with a clear gap between them, for a jump scare in a pixel art horror game: the giant hand of a pitch-black shadow monster lunging straight at the camera to cover the whole screen.
+Left picture: the open hand seen from the palm side, five long bony fingers with sharp claws spread extremely wide in all directions, foreshortened, the palm in the centre. Right picture: the same hand closer and closing, the fingers bent over towards the viewer like a cage, the claws pointing at us, almost no gap left in the middle.
+In both pictures the hand fills its half of the sheet completely from side to side, and the thick forearm continues down and is cut off by the bottom edge. Thin wisps of black smoke peel off the edges of the fingers.
+Colour: true black and near-black (#08090d, #12151c, #1c1f26), with joints, tendons and claws picked out in #2f3541 and thin cold #767d8a rim light, so that the hand is clearly readable against black. No eyes, no blood, no cyan.
+${STYLE}
+Each big pixel is exactly 8 real pixels wide.
+${FLAT}`,
+  },
+  end_bars: {
+    size: '3840x2160', refs: ['raw:shutter', 'raw:title'],
+    prompt: `Create a PRISON CELL GATE of iron bars for a pixel art horror game, seen perfectly flat from the front, filling the whole picture from edge to edge. Exactly 12 identical thick round vertical bars, perfectly straight, perfectly evenly spaced, running from the top edge to the bottom. Two thick flat horizontal cross rails with big rivets where they meet the bars, one at 22% and one at 70% of the height. Every bar ends at the bottom edge in a blunt spike.
+Old heavy iron: near-black and dark grey with one thin cold #767d8a highlight along the left side of each bar, sparse scratches and flakes of rust in grey tones. No hands, no lock, no wall, no blood.
+${STYLE}
+Each big pixel is exactly 4 real pixels wide.
+Between the bars: one perfectly flat solid magenta (#FF00FF) fill everywhere.`,
   },
 };

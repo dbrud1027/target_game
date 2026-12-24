@@ -53,7 +53,6 @@ export class Director {
     this.notes = []; // 실수로 죽인 직원 위에 뜨는 글자 { x, y, floor, age }
     this.effects = []; // 그림자 효과 { kind, x, y, side, fps, age }. age 가 음수면 아직 기다리는 중
     this.splats = []; // 조준경에 튄 피
-    this.scare = null; // 리타이어 순간의 연출 { reason, kind, age }
   }
 
   // ───────────── 사건 → 연출 ─────────────
@@ -110,7 +109,6 @@ export class Director {
         this.sound.levelUp();
         break;
       case 'over':
-        this.scare = { reason: e.reason, kind: e.kind, age: 0 };
         this.shake(1);
         this.sound.over(e.reason, e.kind);
         break;
@@ -234,7 +232,6 @@ export class Director {
     this.bits = this.bits.filter((b) => b.age < b.life).slice(-400);
     for (const e of this.effects) e.age += dt;
     this.effects = this.effects.filter((e) => e.age * e.fps < 4);
-    if (this.scare) this.scare.age += dt;
   }
 
   updateDanger(dt, game) {

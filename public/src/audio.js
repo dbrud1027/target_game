@@ -385,6 +385,24 @@ export class Sound {
     else this.play('heart', this.front, { gain: 0.8, rate: 0.7, delay: 0.5 });
   }
 
+  // 게임 오버 연출: 괴물의 손이 다가와 화면을 움켜쥔다 / 감옥 창살이 내려와 꽂힌다
+  swoop() {
+    this.play('swoop', this.front, { gain: 0.95 });
+  }
+
+  grab() {
+    this.play('boom', this.front, { gain: 1, rate: 0.8 });
+    this.play('skull', this.front, { gain: 0.7, rate: 0.6 });
+  }
+
+  gateFall() {
+    this.play('gateFall', this.front, { gain: 0.7 });
+  }
+
+  gateSlam() {
+    this.play('gateSlam', this.front, { gain: 1 });
+  }
+
   // 버튼에 커서가 닿는 소리, 누르는 소리, 종이를 넘기는 소리
   hover() {
     this.play('hover', this.front, { gain: 0.4 });

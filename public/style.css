@@ -59,6 +59,7 @@ body.playing #stage { cursor: none; }
 @keyframes banner { 0% { opacity: 0; transform: scale(1.7); } 9% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes feed { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
+body.ending #hud { opacity: 0; transition: opacity .18s; }
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(3 4 8 / .74); }
 #screen section { width: calc(var(--u) * 260); max-width: 94vw; text-align: center; }
 h2 { font: 700 var(--f11-title); margin-bottom: calc(var(--u) * 5); }
@@ -125,6 +126,9 @@ input[type="range"]:focus-visible { outline: calc(var(--u) * .67) solid #f2efe8;
 #opt-pad i { width: calc(var(--u) * 34.67); height: calc(var(--u) * 34.67); margin: calc(var(--u) * -17.33); background: url(sprites/cursor.png) 0 0 / 100%; opacity: 0; }
 #opt-pad:hover i { opacity: 1; }
 #opt-pad b { width: calc(var(--u) * 90.67); height: calc(var(--u) * 90.67); margin: calc(var(--u) * -45.33); background: url(sprites/fx_hit.png) 0 100% / 400% 300%; }
+#screen section[data-screen="result"] { position: relative; animation: appear .7s both; }
+#screen section[data-screen="result"]::before { content: ""; position: absolute; z-index: -1; inset: -18% -22%; background: radial-gradient(closest-side, rgb(3 4 8 / .82) 35%, transparent); } /* 일러스트 위에서도 글자가 읽히게 */
+@keyframes appear { 0% { opacity: 0; } }
 #result-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: calc(var(--u) * 8) 0; }
 #result-stats dt { color: #a3a7b3; }
 #result-stats dd { margin: 0; font: 700 var(--f11-big); }

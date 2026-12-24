@@ -122,7 +122,6 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
     ctx.translate(-aim.x, -aim.y);
     ctx.globalAlpha = 1;
   }
-  if (director.scare?.reason === 'wiped') skin.jumpscare(ctx, view.w, director.scare);
   ctx.restore();
 }
 
