@@ -10,7 +10,7 @@ body.playing #stage { cursor: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 .panel { position: absolute; top: calc(var(--u) * 6); padding: calc(var(--u) * 4); background: rgb(6 8 14 / .78); }
 .panel.left { left: 0; width: calc(var(--u) * 49); }
-.panel.right { right: 0; top: 50%; transform: translateY(-50%); list-style: none; display: flex; flex-direction: column-reverse; gap: calc(var(--u) * 1); padding: calc(var(--u) * 3); }
+.panel.right { right: 0; top: 50%; transform: translateY(-50%); list-style: none; display: flex; flex-direction: column-reverse; gap: min(calc(var(--u) * 1), calc(var(--u) * 30 / var(--rows))); padding: calc(var(--u) * 3); --rows: 1; }
 .clock { font-size: calc(var(--u) * 15); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .clock.urgent { color: #ff4d3d; animation: urgent 1s infinite; }
 @keyframes urgent { 0% { transform: scale(1.18); } 40% { transform: scale(1); } }
@@ -20,12 +20,19 @@ body.playing #stage { cursor: none; }
 #hud-mistakes { display: flex; gap: calc(var(--u) * 2); }
 #hud-mistakes i { width: calc(var(--u) * 8); height: calc(var(--u) * 8); border: calc(var(--u) * 1) solid #6d7280; }
 #hud-mistakes i.used { background: #ff4d3d; border-color: #ff4d3d; }
-#hud-floors li { min-width: calc(var(--u) * 26); padding: 0 calc(var(--u) * 3); font-size: calc(var(--u) * 6); line-height: 1.55; color: #a3a7b3; text-align: right; font-variant-numeric: tabular-nums; border-right: calc(var(--u) * 1.5) solid transparent; }
+#hud-floors li { min-width: calc(var(--u) * 26); padding: 0 calc(var(--u) * 3); font-size: min(calc(var(--u) * 6), calc(var(--u) * 210 / var(--rows))); line-height: 1.55; color: #a3a7b3; text-align: right; font-variant-numeric: tabular-nums; border-right: calc(var(--u) * 1.5) solid transparent; }
 #hud-floors li.here { color: #fff; font-weight: 700; border-color: #ffd866; }
 #hud-floors li.ruined { color: #ff6b57; }
 #hud-floors li.sealed { color: #6d7280; text-decoration: line-through; }
 #hud-floors li.alarm { color: #fff; background: #c7352b; animation: alarm .4s steps(2) infinite; }
 @keyframes alarm { 50% { background: transparent; } }
+/* 여백이 좁은 화면: 왼쪽 정보는 맨 위 한 줄로, 층 목록은 좁게 */
+.narrow .panel.left { top: 0; left: 50%; transform: translateX(-50%); width: auto; display: flex; align-items: center; gap: calc(var(--u) * 10); padding: calc(var(--u) * 1) calc(var(--u) * 8); }
+.narrow .panel dl { display: flex; align-items: center; gap: calc(var(--u) * 3); margin: 0; }
+.narrow .panel dd { margin: 0 calc(var(--u) * 6) 0 0; }
+.narrow .clock { font-size: calc(var(--u) * 11); }
+.narrow .panel.right { padding: calc(var(--u) * 1) 0; }
+.narrow #hud-floors li { min-width: 0; padding: 0 calc(var(--u) * 1.5); }
 #hud-feed { position: absolute; left: 50%; bottom: calc(var(--u) * 8); transform: translateX(-50%); padding: 0; list-style: none; text-align: center; }
 #hud-feed li { width: max-content; margin: calc(var(--u) * 1) auto 0; padding: calc(var(--u) * 1) calc(var(--u) * 6); background: rgb(6 8 14 / .85); animation: feed 2.6s forwards; }
 #hud-feed li.bad { color: #ff8a7a; }

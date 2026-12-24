@@ -61,6 +61,19 @@ test('정밀 휠은 조각을 모아 한 칸이 되면 한 층 이동한다', ()
   assert.equal(camera.position, 1);
 });
 
+test('브라우저 확대 비율이 달라도 한 칸은 한 층, 빠르게 굴린 칸수도 그대로', () => {
+  for (const zoom of [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2, 3, 5]) {
+    const size = wheelNotches({ wheelDeltaY: Math.round(120 / zoom), deltaMode: 0 });
+    const camera = new FloorCamera(30, 0);
+    for (let i = 1; i <= 4; i++) {
+      run(camera, [{ at: 0, notches: size }], 0.8);
+      assert.equal(camera.position, i, `확대 ${zoom * 100}%`);
+    }
+    run(camera, notches(3, 0.1, size));
+    assert.equal(camera.position, 7, `확대 ${zoom * 100}% 연속 3칸`);
+  }
+});
+
 test('화면 배율이 달라도 휠 한 칸은 한 칸이다', () => {
   assert.equal(wheelNotches({ wheelDeltaY: -120, deltaY: 66.7, deltaMode: 0 }), -1);
   assert.equal(wheelNotches({ wheelDeltaY: 120, deltaY: -100, deltaMode: 0 }), 1);

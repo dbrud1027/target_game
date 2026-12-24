@@ -296,6 +296,25 @@ test('셔터가 내려가면 그 층에 모인 괴물이 모두 터지고, 다�
   assert.deepEqual([s.kills, s.shutterKills, s.mistakes], [3, 2, 0]);
 });
 
+test('플레이어가 마지막 직원을 쏴서 층이 비면, 그 층에서 아무도 안 죽인 괴물을 범인으로 몰지 않는다', () => {
+  const s = quietGame(3);
+  const [bystander, last] = keepOnly(s, 2, 2);
+  turn(s, bystander);
+  Object.assign(bystander, { floor: 3, state: 'wander', goal: 300, timer: 99 });
+  aimAt(s, last);
+  assert.equal(s.floors[2].status, 'closing', '범인이 없으므로 바로 복구에 들어간다');
+});
+
+test('계단에서 막 나온 괴물의 폭주 범위도 방 안에 잡힌다', () => {
+  const s = quietGame(4, 2);
+  const m = turn(s, humansOn(s, 1)[0], 9);
+  Object.assign(m, { x: FLOOR.stairX, cooldown: 0, state: 'hunt' });
+  for (const a of humansOn(s, 1)) a.x = 100 + (a.id % 5) * 30;
+  step(s, TICK);
+  assert.equal(m.state, 'charge');
+  assert.equal(m.area.left, FLOOR.roomLeft);
+});
+
 test('셔터에 터진 괴물이 다른 층의 범인이면 그 층 셔터도 이어서 내려간다', () => {
   const s = quietGame(3);
   keepOnly(s, 2, 1);

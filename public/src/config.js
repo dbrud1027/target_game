@@ -98,6 +98,7 @@ export const ROOMS = [
 export const CAMERA = {
   stiffness: 20, // 클수록 층에 빨리 달라붙는다
   notchReset: 0.2, // 이 시간 동안 휠이 멈추면 다음 칸은 새 입력으로 본다
+  minNotch: 0.2, // 이보다 작은 입력은 트랙패드나 정밀 휠의 조각으로 보고 모은다
   fastGap: 0.07, // 칸 사이가 이보다 짧으면 빠른 스크롤
   fastAfter: 3, // 빠른 칸이 이만큼 이어지면 가속
   fastStep: 2, // 가속 중 한 칸에 이동하는 층수

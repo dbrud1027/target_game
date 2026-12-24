@@ -69,3 +69,28 @@ test('.env 와 public 밖의 파일은 브라우저에서 열 수 없다', async
     assert.equal(response.status(), 404, path);
   }
 });
+
+test('HUD 가 건물의 계단과 방을 세로로 가리지 않는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1&level=14' });
+  t.after(game.close);
+  await game.start();
+  for (const [width, height] of [[1920, 1080], [1707, 1067], [1500, 1000], [1024, 768]]) {
+    await game.page.setViewportSize({ width, height });
+    await game.page.waitForFunction((w) => __game.view.width === w, width);
+    const m = await game.page.evaluate(() => {
+      const { view } = __game;
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const building = ((view.w - 540) / 2) * view.scale;
+      const left = box('.panel.left');
+      const right = box('.panel.right');
+      return {
+        leftCover: Math.max(0, left.right - building) / view.scale,
+        leftHeight: left.height / view.scale,
+        rightCover: Math.max(0, right.width - building) / view.scale,
+        inside: right.top >= 0 && right.bottom <= innerHeight,
+      };
+    });
+    assert.ok(m.leftCover === 0 || m.leftHeight < 18, `${width}x${height}: 옆을 가리지 않거나 얇은 띠 ${JSON.stringify(m)}`);
+    assert.ok(m.rightCover < 14 && m.inside, `${width}x${height}: ${JSON.stringify(m)}`);
+  }
+});

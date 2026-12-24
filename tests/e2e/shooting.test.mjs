@@ -58,7 +58,7 @@ test('화면이 심하게 흔들리는 중에도 보이는 곳에 맞는다', as
       const { x, y } = __game.locate(target, 'head');
       farthest = Math.max(farthest, Math.hypot(__game.director.offset.x, __game.director.offset.y) * __game.view.scale);
       const before = __game.state.actors.find((a) => a.id === target)?.hp ?? 0;
-      document.getElementById('stage').dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, button: 0, bubbles: true }));
+      document.getElementById('stage').dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, button: 0, bubbles: true }));
       parts.push(before - (__game.state.actors.find((a) => a.id === target)?.hp ?? 0));
       if (before <= 3) break;
     }
@@ -75,4 +75,21 @@ test('연사: 빠르게 클릭한 만큼 전부 발사되고, 우클릭은 발�
   for (let i = 0; i < 10; i++) await game.page.mouse.click(40, 700);
   await game.page.mouse.click(40, 700, { button: 'right' });
   assert.equal(await game.state(() => __game.state.shots), 10);
+
+  await game.page.mouse.down({ button: 'right' });
+  for (let i = 0; i < 5; i++) await game.page.mouse.click(40, 700);
+  await game.page.mouse.up({ button: 'right' });
+  assert.equal(await game.state(() => __game.state.shots), 15, '우클릭을 누른 채로도 발사된다');
+});
+
+test('시작 버튼 더블클릭이나 화면 밖 검은 띠 클릭은 발사되지 않는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1', width: 1280, height: 1024 });
+  t.after(game.close);
+  await game.page.dblclick('#start');
+  assert.deepEqual(await game.state(() => [__game.screen, __game.state.shots]), ['playing', 0]);
+  await game.page.waitForTimeout(400);
+  await game.page.mouse.click(640, 1020);
+  assert.equal(await game.state(() => __game.state.shots), 0);
+  await game.page.mouse.click(640, 500);
+  assert.equal(await game.state(() => __game.state.shots), 1);
 });

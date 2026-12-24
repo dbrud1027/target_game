@@ -2,6 +2,27 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 19:39 · 독립검증에서 나온 조작·판정 결함 수정
+
+- 브라우저 확대 110~125%에서 휠 한 칸이 먹지 않던 문제
+- 16:10 화면에서 HUD가 계단의 괴물을 가리던 문제
+- 우클릭을 누른 채 클릭하면 발사되지 않던 문제, 검은 띠 클릭과 시작 버튼 더블클릭이 발사되던 문제
+- 오사로 층이 비었을 때 엉뚱한 괴물이 범인이 되던 문제
+- 전체화면 복귀, 포트 충돌, 높은 건물의 층 목록 넘침
+- 파일
+  - 수정: `public/src/camera.js`
+  - 수정: `public/src/config.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/sim.js`
+  - 수정: `public/style.css`
+  - 수정: `scripts/server.mjs`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/helpers.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+  - 수정: `tests/unit/camera.test.mjs`
+  - 수정: `tests/unit/rules.test.mjs`
+
 ## 2026-12-24 19:36 · 리타이어까지 이어지는 진행, 천장만 한 괴물, 공포 연출로 개편
 
 - 레벨 선택을 없애고 항상 레벨 1에서 시작, 버티면 새 층이 떨어져 쌓이며 끊김 없이 이어짐

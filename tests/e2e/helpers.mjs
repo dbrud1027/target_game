@@ -9,8 +9,8 @@ export async function openGame({ params = '', width = 1920, height = 1080 } = {}
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const origin = `http://localhost:${server.address().port}`;
-  await page.goto(`${origin}/?debug=1&seed=11${params}`);
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  await page.goto(`${origin}/?debug=1${params}${params.includes('seed=') ? '' : '&seed=11'}`);
   await page.waitForFunction(() => globalThis.__game);
   return {
     page,
@@ -24,6 +24,7 @@ export async function openGame({ params = '', width = 1920, height = 1080 } = {}
       await page.waitForFunction(() => __game.screen === 'playing');
       // 상황을 직접 만들 수 있게 새 감염을 멈춘다
       await page.evaluate(() => (__game.state.nextInfection = Infinity));
+      await page.waitForTimeout(400); // 시작 직후에는 클릭이 잠겨 있다
     },
     // 캐릭터가 지금 화면에 보이는 자리를 실제 마우스로 클릭한다
     async clickActor(id, part) {

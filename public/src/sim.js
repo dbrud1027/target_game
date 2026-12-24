@@ -189,8 +189,7 @@ function transform(s, a) {
   });
   a.hp = a.maxHp;
   emit(s, 'transform', { id: a.id, floor: a.floor, x: a.x, y: footY(a) });
-  s.floors[a.floor].lastKiller = a.id;
-  checkDevastated(s, a.floor);
+  checkDevastated(s, a.floor, a.id); // 마지막 직원이 스스로 변했으면 그 괴물이 범인이다
 }
 
 // ───────────── 직원 ─────────────
@@ -453,8 +452,9 @@ function attack(s, m, dt) {
 function startCharge(s, m, prey) {
   m.cooldown = between(s, s.params.skillCooldown);
   const width = (FLOOR.roomRight - FLOOR.roomLeft) * SKILL.area;
-  const min = Math.max(FLOOR.roomLeft, m.x - width);
-  const max = Math.min(FLOOR.roomRight - width, m.x);
+  const x = clampRoom(m.x); // 계단에서 막 나온 참이어도 범위는 방 안에 잡는다
+  const min = Math.max(FLOOR.roomLeft, x - width);
+  const max = Math.min(FLOOR.roomRight - width, x);
   let best = null;
   for (let i = 0; i <= 8; i++) {
     const left = min + ((max - min) * i) / 8;
@@ -524,12 +524,13 @@ function killMonster(s, m, cause) {
   for (const f of s.floors) if (f.devastated && f.culprit === m.id) closeShutter(s, f);
 }
 
-function checkDevastated(s, index) {
+// culprit 을 주지 않으면(플레이어가 쏴서 비었으면) 그 층에서 마지막으로 직원을 죽인 괴물이 범인이다.
+function checkDevastated(s, index, culprit = s.floors[index].lastKiller) {
   const f = s.floors[index];
   if (f.status !== 'open' || f.devastated) return;
   if (s.actors.some((a) => isStaff(a) && a.floor === index)) return;
   f.devastated = true;
-  f.culprit = byId(s, f.lastKiller)?.id ?? null;
+  f.culprit = byId(s, culprit)?.id ?? null;
   emit(s, 'devastated', { floor: index, culprit: f.culprit });
   // 책임질 괴물이 이미 없으면(예: 오사로 층이 비었으면) 바로 복구에 들어간다.
   if (f.culprit === null) closeShutter(s, f);

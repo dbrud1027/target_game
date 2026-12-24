@@ -1,7 +1,7 @@
 // 입력, 화면 전환, 최고 기록, 게임 루프.
 import { Sound } from './audio.js';
 import { FloorCamera, wheelNotches } from './camera.js';
-import { ROOMS, RULES, TICK } from './config.js';
+import { FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
 import { partCenter } from './geometry.js';
 import { render } from './render.js';
@@ -26,6 +26,7 @@ let last = performance.now();
 let clock = 0;
 let endingLeft = 0;
 let wantsFullscreen = false;
+let armedAt = 0; // 이 시각 전의 클릭은 버튼을 누르던 클릭으로 보고 쏘지 않는다
 const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
 const sound = new Sound();
 const director = new Director(sound);
@@ -56,6 +57,8 @@ function resize() {
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   view = fitView(innerWidth, innerHeight);
+  // 건물 옆 여백이 좁은 화면(16:10 등)에서는 HUD 를 위쪽 띠로 옮겨 계단의 괴물을 가리지 않게 한다
+  document.body.classList.toggle('narrow', (view.w - FLOOR.w) / 2 < 50);
   document.documentElement.style.setProperty('--u', `${view.scale}px`);
 }
 
@@ -94,6 +97,7 @@ function showTitle() {
 function start() {
   newGame();
   show('playing');
+  armedAt = performance.now() + 350;
   sound.start();
   enterFullscreen();
   banner(`레벨 ${game.params.level}`, `${minutes(game.params.duration)} 동안 버티세요`);
@@ -153,6 +157,7 @@ function updateHud() {
   lives.setAttribute('aria-label', `${RULES.mistakesToLose}번 중 ${game.mistakes}번`);
 
   const list = $('hud-floors');
+  list.style.setProperty('--rows', game.floors.length);
   while (list.children.length > game.floors.length) list.lastChild.remove();
   while (list.children.length < game.floors.length) list.append(document.createElement('li'));
   game.floors.forEach((f, i) => {
@@ -228,7 +233,7 @@ function announce(event) {
 function enterFullscreen() {
   if (query.has('windowed') || document.fullscreenElement) return;
   wantsFullscreen = true;
-  document.documentElement.requestFullscreen?.().catch(() => (wantsFullscreen = false));
+  document.documentElement.requestFullscreen?.().catch(() => {}); // 막혀도 창 모드로 계속한다. 다음 버튼 클릭 때 다시 시도
 }
 
 function pause() {
@@ -239,6 +244,7 @@ function pause() {
 
 function resume() {
   show('playing');
+  armedAt = performance.now() + 350;
   sound.resume();
   if (wantsFullscreen) enterFullscreen();
 }
@@ -261,10 +267,12 @@ addEventListener(
   },
   { passive: false },
 );
-canvas.addEventListener('pointerdown', (e) => {
-  if (screen !== 'playing' || e.button !== 0) return;
+// pointerdown 은 다른 버튼이 이미 눌려 있으면 오지 않아 연사가 씹히므로 mousedown 을 쓴다
+canvas.addEventListener('mousedown', (e) => {
+  if (screen !== 'playing' || e.button !== 0 || performance.now() < armedAt) return;
   pointer.x = e.clientX;
   pointer.y = e.clientY;
+  if (e.clientY < view.top || e.clientY > view.top + VIEW.h * view.scale) return; // 화면 밖 검은 띠
   // 화면이 흔들린 만큼 되돌려, 흔들리는 중에도 보이는 곳에 맞는다
   const { x, y } = director.offset;
   const target = screenToWorld(view, camera.position, e.clientX - x * view.scale, e.clientY - y * view.scale);
@@ -274,7 +282,8 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Escape') {
     if (screen === 'playing') pause();
-    else if (screen === 'pause') resume();
+    // 전체화면 복귀는 브라우저가 클릭에만 허용하므로, 창 모드일 때만 ESC 로 바로 이어 한다
+    else if (screen === 'pause' && !wantsFullscreen) resume();
   } else if (e.code === 'KeyM') {
     feed(sound.toggleMute() ? '소리 끔' : '소리 켬');
   } else if (e.code === 'KeyF') {

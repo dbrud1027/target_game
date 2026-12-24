@@ -36,11 +36,15 @@ export function startServer(port = 0) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const wanted = Number(process.env.PORT ?? 5173);
-  const server = await startServer(wanted).catch((error) => {
-    if (error.code === 'EADDRINUSE') return startServer(0); // 이미 쓰는 포트면 빈 포트로
-    throw error;
+  const open = (url) => process.argv.includes('--open') && process.platform === 'win32' && spawn('cmd', ['/c', 'start', '', url]);
+  // localhost 는 같은 포트의 다른 앱(IPv6)으로 연결될 수 있어 주소를 숫자로 적는다
+  const address = (port) => `http://127.0.0.1:${port}/`;
+  const server = await startServer(wanted).catch(async (error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    const page = await fetch(address(wanted)).then((r) => r.text()).catch(() => '');
+    return page.includes('<title>야근 저격수</title>') ? null : startServer(0); // 다른 앱이 쓰는 포트면 빈 포트로
   });
-  const url = `http://localhost:${server.address().port}/`;
-  console.log(`게임 주소: ${url}  (끄려면 Ctrl+C)`);
-  if (process.argv.includes('--open') && process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url]);
+  if (server) console.log(`게임 주소: ${address(server.address().port)}  (끄려면 Ctrl+C)`);
+  else console.log(`이미 실행 중입니다: ${address(wanted)}`);
+  open(address(server ? server.address().port : wanted));
 }
