@@ -21,7 +21,6 @@ export const RULES = {
 
 export const SHUTTER = {
   moveTime: 0.7, // 내려오거나 올라가는 데 걸리는 시간
-  closedTime: 12, // 닫힌 채 복구하는 시간
   refillMin: 2,
   refillMax: 3,
   refillGrace: 6, // 새로 온 직원이 감염되지 않는 시간
@@ -42,15 +41,23 @@ export const MONSTER = {
   leaveChance: 0.25, // 죽인 뒤 직원이 남아 있어도 다른 층으로 떠날 확률
 };
 
+// 광역 스킬 '폭주': 힘을 모은 뒤 층의 절반 이상을 한꺼번에 쓸어버린다. 모으는 동안 처치하면 막는다.
+export const SKILL = {
+  fromLevel: 4,
+  area: 0.6, // 층(방) 너비 중 휩쓰는 비율
+  minVictims: 3, // 이만큼은 죽일 수 있을 때만 쓴다
+};
+
 const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 export function levelParams(level) {
   // heat: 레벨 1에서 0, 오를수록 1에 가까워진다. 완만하게 어려워지고 끝없이 커지지는 않는다.
   const heat = 1 - 1 / (1 + (level - 1) * 0.16);
   const floors = RULES.startFloors + (level - 1) * RULES.floorsPerLevel;
   const duration = Math.min(RULES.timeMax, RULES.timeStart + (level - 1) * RULES.timePerLevel);
-  // 난이도를 가장 크게 좌우하는 값. 셔터 복구로 직원이 충원되므로 간격이 짧아야 위협이 쌓인다.
-  const interval = lerp(6, 0.4, heat); // 레벨 1: 6초, 5: 3.8초, 9: 2.9초, 15: 2.1초
+  // 난이도를 가장 크게 좌우하는 두 값: 감염 간격(위협이 쌓이는 속도)과 셔터 복구 시간(직원이 충원되는 속도).
+  const interval = lerp(6, 1.2, heat); // 레벨 1: 6초, 5: 4.1초, 9: 3.3초, 15: 2.7초
   return {
     level,
     floors,
@@ -59,6 +66,11 @@ export function levelParams(level) {
     infectEvery: [interval * 0.7, interval * 1.3],
     symptomTime: [lerp(5.5, 3.2, heat), lerp(7.5, 4.8, heat)],
     monsterSpeed: lerp(46, 84, heat),
+    // 체력별 등장 확률 [1, 2, 3]. 레벨 3부터 두 발, 레벨 7부터 세 발짜리가 섞인다.
+    hpChance: [1 - clamp((level - 2) * 0.12, 0, 0.75), clamp((level - 2) * 0.12, 0, 0.75) - clamp((level - 6) * 0.06, 0, 0.45), clamp((level - 6) * 0.06, 0, 0.45)],
+    shutterTime: lerp(12, 45, heat), // 셔터가 닫힌 채 복구하는 시간. 레벨 1: 12초, 5: 25초, 9: 31초, 15: 35초
+    skillCharge: lerp(4.2, 2.6, heat), // 폭주를 모으는 시간
+    skillCooldown: level >= SKILL.fromLevel ? [lerp(12, 6, heat), lerp(20, 11, heat)] : null,
     restTime: [lerp(1.0, 0.4, heat), lerp(1.8, 0.8, heat)], // 한 명 죽인 뒤 다음 사냥까지
   };
 }

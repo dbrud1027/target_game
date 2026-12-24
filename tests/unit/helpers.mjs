@@ -27,11 +27,12 @@ export function until(s, condition, limit = 60) {
 export const humansOn = (s, floor) => s.actors.filter((a) => a.type === 'human' && a.floor === floor);
 export const monsters = (s) => s.actors.filter((a) => a.type === 'monster');
 
-// 실제 감염 과정을 거쳐 괴물로 만든다.
-export function turn(s, human) {
+// 실제 감염 과정을 거쳐 괴물로 만든다. 체력을 정해 두면 규칙 확인이 운에 좌우되지 않는다.
+export function turn(s, human, hp = 1) {
   human.infection = { t: 0, total: 0.001 };
   step(s, TICK);
   if (human.type !== 'monster') throw new Error('변하지 않음');
+  human.hp = human.maxHp = hp;
   return human;
 }
 

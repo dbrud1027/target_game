@@ -1,5 +1,5 @@
 // 게임 규칙. 화면과 시계를 모르며, 같은 레벨·시드·입력이면 항상 같은 결과를 낸다.
-import { FLOOR, HUMAN, MONSTER, ROOMS, RULES, SHUTTER, TICK, levelParams } from './config.js';
+import { FLOOR, HUMAN, MONSTER, ROOMS, RULES, SHUTTER, SKILL, TICK, levelParams } from './config.js';
 import { actorAt, footY, shutterCovers } from './geometry.js';
 import { between, intBetween, pickOne, random } from './rng.js';
 
@@ -138,10 +138,20 @@ function transform(s, a) {
     goal: null,
     shake: 0,
     kills: 0,
+    maxHp: rollHp(s),
+    cooldown: s.params.skillCooldown ? between(s, s.params.skillCooldown) * 0.5 : Infinity,
+    area: null, // 폭주를 모으는 동안 휩쓸 범위 { left, right }
   });
+  a.hp = a.maxHp;
   emit(s, 'transform', { id: a.id, floor: a.floor, x: a.x, y: footY(a) });
   s.floors[a.floor].lastKiller = a.id;
   checkDevastated(s, a.floor);
+}
+
+function rollHp(s) {
+  const [one, two] = s.params.hpChance;
+  const roll = random(s);
+  return roll < one ? 1 : roll < one + two ? 2 : 3;
 }
 
 // ───────────── 직원 ─────────────
@@ -242,6 +252,7 @@ function leaveTalk(s, a) {
 // ───────────── 괴물 ─────────────
 
 function updateMonster(s, m, dt) {
+  m.cooldown -= dt;
   switch (m.state) {
     case 'rest':
       m.timer -= dt;
@@ -252,6 +263,9 @@ function updateMonster(s, m, dt) {
       break;
     case 'attack':
       attack(s, m, dt);
+      break;
+    case 'charge':
+      charge(s, m, dt);
       break;
     case 'wander':
       m.timer -= dt;
@@ -309,6 +323,7 @@ function travel(s, m) {
 function hunt(s, m, dt) {
   const prey = healthyOn(s, m.floor);
   if (prey.length === 0) return decide(s, m);
+  if (m.cooldown <= 0 && startCharge(s, m, prey)) return;
   let nearest = prey[0];
   for (const p of prey) if (Math.abs(p.x - m.x) < Math.abs(nearest.x - m.x)) nearest = p;
   const gap = nearest.x - m.x;
@@ -342,6 +357,42 @@ function attack(s, m, dt) {
   removeActor(s, victim, 'monster');
   checkDevastated(s, m.floor);
   if (healthyOn(s, m.floor).length > 0 && random(s) < MONSTER.leaveChance) travel(s, m);
+}
+
+// 자기가 서 있는 곳을 포함하면서 직원이 가장 많이 걸리는 구간을 고른다.
+function startCharge(s, m, prey) {
+  m.cooldown = between(s, s.params.skillCooldown);
+  const width = (FLOOR.roomRight - FLOOR.roomLeft) * SKILL.area;
+  const min = Math.max(FLOOR.roomLeft, m.x - width);
+  const max = Math.min(FLOOR.roomRight - width, m.x);
+  let best = null;
+  for (let i = 0; i <= 8; i++) {
+    const left = min + ((max - min) * i) / 8;
+    const victims = prey.filter((p) => p.x >= left && p.x <= left + width).length;
+    if (!best || victims > best.victims) best = { left, right: left + width, victims };
+  }
+  if (best.victims < SKILL.minVictims) return false;
+  m.area = { left: best.left, right: best.right };
+  m.state = 'charge';
+  m.timer = s.params.skillCharge;
+  emit(s, 'charge', { id: m.id, floor: m.floor });
+  return true;
+}
+
+function charge(s, m, dt) {
+  m.timer -= dt;
+  if (m.timer > 0) return;
+  const { left, right } = m.area;
+  const victims = healthyOn(s, m.floor).filter((p) => p.x >= left && p.x <= right);
+  m.area = null;
+  m.state = 'rest';
+  m.timer = between(s, s.params.restTime);
+  emit(s, 'blast', { floor: m.floor, left, right, victims: victims.length });
+  if (victims.length === 0) return;
+  m.kills += victims.length;
+  s.floors[m.floor].lastKiller = m.id;
+  for (const v of victims) removeActor(s, v, 'blast');
+  checkDevastated(s, m.floor);
 }
 
 function climb(s, m, dt) {
@@ -398,7 +449,9 @@ function closeShutter(s, f) {
   f.status = 'closing';
   f.timer = 0;
   f.culprit = null;
-  for (const m of s.actors) if (m.type === 'monster' && m.floor === f.index) m.state = 'doomed';
+  for (const m of s.actors) {
+    if (m.type === 'monster' && m.floor === f.index) Object.assign(m, { state: 'doomed', area: null });
+  }
   emit(s, 'shutterDown', { floor: f.index });
 }
 
@@ -416,7 +469,7 @@ function updateShutter(s, f, dt) {
       emit(s, 'shutterClosed', { floor: f.index, trapped: trapped.length });
     }
   } else if (f.status === 'closed') {
-    if (f.timer >= SHUTTER.closedTime) {
+    if (f.timer >= s.params.shutterTime) {
       f.status = 'opening';
       f.timer = 0;
     }
@@ -433,7 +486,7 @@ function updateShutter(s, f, dt) {
 
 // ───────────── 사격 ─────────────
 
-// 월드 좌표 (x, y) 를 쏜다. 결과: monster | infected | human | shutter | miss
+// 월드 좌표 (x, y) 를 쏜다. 결과: monster(처치) | hurt(체력만 깎임) | infected | human | shutter | miss
 export function shoot(s, x, y) {
   if (s.over) return null;
   s.shots++;
@@ -448,6 +501,8 @@ function resolveShot(s, x, y) {
   const a = actorAt(s.actors, x, y);
   if (!a) return 'miss';
   if (a.type === 'monster') {
+    a.hp--;
+    if (a.hp > 0) return 'hurt';
     killMonster(s, a, 'shot');
     return 'monster';
   }

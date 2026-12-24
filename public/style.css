@@ -1,0 +1,52 @@
+/* --u 는 논리 픽셀 1칸의 실제 크기. main.js 가 창 크기에 맞춰 넣는다. */
+:root { --u: 2px; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #05060a; color: #e8e6df; }
+body { font: calc(var(--u) * 7) / 1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; user-select: none; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+body.playing #stage { cursor: none; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.panel { position: absolute; top: calc(var(--u) * 6); padding: calc(var(--u) * 4); background: rgb(6 8 14 / .78); }
+.panel.left { left: 0; width: calc(var(--u) * 49); }
+.panel.right { right: 0; top: 50%; transform: translateY(-50%); list-style: none; display: flex; flex-direction: column-reverse; gap: calc(var(--u) * 1); padding: calc(var(--u) * 3); }
+.clock { font-size: calc(var(--u) * 15); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.clock.urgent { color: #ff6b57; }
+.panel dl { margin-top: calc(var(--u) * 3); }
+.panel dt { font-size: calc(var(--u) * 5.5); color: #a3a7b3; }
+.panel dd { margin: 0 0 calc(var(--u) * 2); font-size: calc(var(--u) * 9); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#hud-mistakes { display: flex; gap: calc(var(--u) * 2); }
+#hud-mistakes i { width: calc(var(--u) * 8); height: calc(var(--u) * 8); border: calc(var(--u) * 1) solid #6d7280; }
+#hud-mistakes i.used { background: #ff4d3d; border-color: #ff4d3d; }
+#hud-floors li { min-width: calc(var(--u) * 26); padding: 0 calc(var(--u) * 3); font-size: calc(var(--u) * 6); line-height: 1.55; color: #a3a7b3; text-align: right; font-variant-numeric: tabular-nums; border-right: calc(var(--u) * 1.5) solid transparent; }
+#hud-floors li.here { color: #fff; font-weight: 700; border-color: #ffd866; }
+#hud-floors li.ruined { color: #ff6b57; }
+#hud-floors li.sealed { color: #6d7280; text-decoration: line-through; }
+#hud-floors li.alarm { color: #fff; background: #c7352b; animation: alarm .4s steps(2) infinite; }
+@keyframes alarm { 50% { background: transparent; } }
+#hud-feed { position: absolute; left: 50%; bottom: calc(var(--u) * 8); transform: translateX(-50%); padding: 0; list-style: none; text-align: center; }
+#hud-feed li { width: max-content; margin: calc(var(--u) * 1) auto 0; padding: calc(var(--u) * 1) calc(var(--u) * 6); background: rgb(6 8 14 / .85); animation: feed 2.6s forwards; }
+#hud-feed li.bad { color: #ff8a7a; }
+#hud-feed li.good { color: #9fe3a1; }
+@keyframes feed { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+#screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(3 4 8 / .74); }
+#screen section { width: calc(var(--u) * 260); max-width: 94vw; text-align: center; }
+h1 { font-size: calc(var(--u) * 28); line-height: 1.2; margin-bottom: calc(var(--u) * 6); }
+h2 { font-size: calc(var(--u) * 20); line-height: 1.2; margin-bottom: calc(var(--u) * 5); }
+button { font: inherit; color: inherit; background: #1b2030; border: calc(var(--u) * 1) solid #48506a; padding: calc(var(--u) * 4) calc(var(--u) * 12); cursor: pointer; }
+button:hover:not(:disabled), button:focus-visible { border-color: #ffd866; outline: none; }
+button:disabled { opacity: .3; cursor: default; }
+button.primary { background: #c7352b; border-color: #c7352b; font-size: calc(var(--u) * 9); font-weight: 700; }
+.level-pick { display: flex; justify-content: center; align-items: center; gap: calc(var(--u) * 6); margin: calc(var(--u) * 10) 0; }
+.level-pick div { width: calc(var(--u) * 120); }
+.level-pick button { padding: calc(var(--u) * 3) calc(var(--u) * 6); }
+.level-pick strong { display: block; font-size: calc(var(--u) * 12); }
+.level-pick span { color: #a3a7b3; }
+.keys { display: flex; justify-content: center; gap: calc(var(--u) * 9); margin-top: calc(var(--u) * 12); padding: 0; list-style: none; color: #a3a7b3; font-size: calc(var(--u) * 6); }
+.keys b { color: #e8e6df; }
+#result-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: calc(var(--u) * 8) 0; }
+#result-stats dt { color: #a3a7b3; font-size: calc(var(--u) * 6); }
+#result-stats dd { margin: 0; font-size: calc(var(--u) * 12); font-weight: 700; }
+.build { min-height: 1.5em; margin-bottom: calc(var(--u) * 6); color: #ffd866; }

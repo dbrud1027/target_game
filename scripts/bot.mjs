@@ -5,11 +5,11 @@ import { FLOOR, TICK } from '../public/src/config.js';
 import { between, random } from '../public/src/rng.js';
 import { createGame, shoot, staffAlive, step } from '../public/src/sim.js';
 
-// notice: 증상이 이만큼 진행돼야 알아챈다(1이면 괴물만 알아봄). wide: 반쯤 보이는 위아래 층까지 살피는지
+// notice: 증상이 이만큼 진행돼야 알아챈다(1이면 괴물만 알아봄). wide: 반쯤 보이는 위아래 층까지 살피는지. heed: 폭주 경고를 보고 달려갈 확률
 export const SKILLS = {
-  초보: { react: [0.6, 1.0], aim: [0.8, 1.3], error: 12, dwell: 1.1, scroll: 0.4, notice: 1, wide: false },
-  보통: { react: [0.35, 0.6], aim: [0.45, 0.8], error: 8.5, dwell: 0.7, scroll: 0.3, notice: 0.6, wide: false },
-  숙련: { react: [0.2, 0.35], aim: [0.25, 0.45], error: 6, dwell: 0.45, scroll: 0.25, notice: 0.4, wide: true },
+  초보: { react: [0.6, 1.0], aim: [0.8, 1.3], error: 12, dwell: 1.1, scroll: 0.4, notice: 1, wide: false, heed: 0.35 },
+  보통: { react: [0.35, 0.6], aim: [0.45, 0.8], error: 8.5, dwell: 0.7, scroll: 0.3, notice: 0.6, wide: false, heed: 0.7 },
+  숙련: { react: [0.2, 0.35], aim: [0.25, 0.45], error: 6, dwell: 0.45, scroll: 0.25, notice: 0.4, wide: true, heed: 0.95 },
 };
 
 export function play({ level, seed, skill, params, onTick }) {
@@ -23,6 +23,11 @@ export function play({ level, seed, skill, params, onTick }) {
   while (!s.over) {
     step(s, TICK);
     onTick?.(s);
+    const alarm = s.events.find((e) => e.type === 'charge');
+    if (skill && alarm && target === null && random(bot) < skill.heed) {
+      wait = skill.react[1] + skill.scroll + Math.abs(alarm.floor - view) * 0.06;
+      view = alarm.floor;
+    }
     s.events.length = 0;
     if (skill === null || s.over) continue;
     wait -= TICK;
@@ -33,8 +38,10 @@ export function play({ level, seed, skill, params, onTick }) {
       target = null;
       if (a) {
         const spread = () => (random(bot) + random(bot) - 1) * skill.error;
-        shoot(s, a.x + spread(), footY(a) + BODY[a.type].h * 0.6 + spread());
-        wait = 0.12;
+        const kind = shoot(s, a.x + spread(), footY(a) + BODY[a.type].h * 0.6 + spread());
+        // 한 발로 안 죽었으면 이미 겨눈 채로 이어 쏜다.
+        if (kind === 'hurt') target = a.id;
+        wait = kind === 'hurt' ? between(bot, skill.aim) * 0.45 : 0.12;
         continue;
       }
     }

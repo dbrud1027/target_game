@@ -2,6 +2,26 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 19:17 · 플레이 화면과 괴물 체력·폭주 스킬 추가
+
+- 전체화면, 휠 층 이동, 조준경, HUD, 결과 화면을 더미 그림으로 구현
+- 밸런스 의견 반영: 레벨 3부터 여러 발 맞아야 죽는 괴물, 레벨 4부터 층의 60%를 휩쓰는 폭주
+- 보통 봇 승률: 레벨 1 100%, 레벨 9 76%, 레벨 15 66%
+- 파일
+  - 추가: `.claude/launch.json`
+  - 추가: `play.bat`
+  - 추가: `public/index.html`
+  - 수정: `public/src/config.js`
+  - 추가: `public/src/main.js`
+  - 추가: `public/src/render.js`
+  - 수정: `public/src/sim.js`
+  - 추가: `public/src/skin.js`
+  - 추가: `public/style.css`
+  - 수정: `scripts/bot.mjs`
+  - 추가: `scripts/server.mjs`
+  - 수정: `tests/unit/helpers.mjs`
+  - 수정: `tests/unit/rules.test.mjs`
+
 ## 2026-12-24 19:11 · 게임 규칙 엔진과 층 스크롤 로직 구현
 
 - 감염·괴물 이동·셔터·오사·승패 규칙과 테스트 28개

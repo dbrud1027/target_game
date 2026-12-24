@@ -75,6 +75,83 @@ test('괴물은 한 발에 죽고, 오사로 세지 않는다', () => {
   assert.deepEqual([s.kills, s.mistakes], [1, 0]);
 });
 
+test('체력이 여러 칸인 괴물은 그만큼 맞아야 죽는다', () => {
+  const s = quietGame();
+  const m = turn(s, humansOn(s, 1)[0], 3);
+  assert.equal(aimAt(s, m), 'hurt');
+  assert.equal(aimAt(s, m), 'hurt');
+  assert.equal(s.kills, 0);
+  assert.equal(aimAt(s, m), 'monster');
+  assert.equal(s.kills, 1);
+});
+
+test('레벨 1~2는 체력 1뿐이고, 레벨이 오르면 2칸, 3칸짜리가 차례로 나온다', () => {
+  const kinds = (level) => {
+    const seen = new Set();
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = createGame({ level, seed });
+      s.nextInfection = Infinity;
+      s.actors[0].infection = { t: 0, total: 0.001 };
+      step(s, TICK);
+      seen.add(s.actors[0].maxHp);
+    }
+    return [...seen].sort();
+  };
+  assert.deepEqual([1, 2, 4, 12].map(kinds), [[1], [1], [1, 2], [1, 2, 3]]);
+  for (let level = 1; level <= 40; level++) {
+    const { hpChance } = levelParams(level);
+    assert.ok(hpChance.every((p) => p >= 0) && Math.abs(hpChance.reduce((a, b) => a + b) - 1) < 1e-9);
+  }
+});
+
+// 폭주를 막 시작한 괴물이 있는 상황
+function chargingGame() {
+  const s = quietGame(4, 2);
+  const m = turn(s, humansOn(s, 1)[0], 2);
+  m.cooldown = 0;
+  assert.ok(until(s, () => m.state === 'charge', 5));
+  return { s, m };
+}
+
+test('폭주는 층의 절반 이상을 덮고, 그 안의 직원을 한꺼번에 죽인다', () => {
+  const { s, m } = chargingGame();
+  const { left, right } = m.area;
+  assert.ok(right - left >= (FLOOR.roomRight - FLOOR.roomLeft) / 2);
+  assert.ok(m.x >= left && m.x <= right && left >= FLOOR.roomLeft && right <= FLOOR.roomRight + 1e-9);
+  assert.ok(until(s, () => m.state !== 'charge' || m.timer <= TICK * 1.5));
+  const inside = humansOn(s, 1).filter((a) => a.x >= left + 1 && a.x <= right - 1);
+  const outside = humansOn(s, 1).filter((a) => a.x < left - 1 || a.x > right + 1);
+  advance(s, TICK * 3);
+  assert.ok(inside.length >= 2);
+  assert.ok(inside.every((a) => !s.actors.includes(a)));
+  assert.ok(outside.every((a) => s.actors.includes(a)));
+  assert.equal(s.mistakes, 0);
+});
+
+test('폭주를 모으는 동안 처치하면 아무도 죽지 않는다', () => {
+  const { s, m } = chargingGame();
+  const before = staffAlive(s);
+  aimAt(s, m);
+  assert.equal(m.state, 'charge', '맞기만 해서는 끊기지 않는다');
+  assert.equal(aimAt(s, m), 'monster');
+  advance(s, 6);
+  assert.equal(staffAlive(s), before);
+});
+
+test('폭주는 레벨 4부터 쓴다', () => {
+  const blasts = (level) => {
+    let count = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = createGame({ level, seed });
+      advance(s, 300);
+      count += s.events.filter((e) => e.type === 'blast').length;
+    }
+    return count;
+  };
+  assert.equal(blasts(3), 0);
+  assert.ok(blasts(4) > 0);
+});
+
 test('증상을 보이는 직원을 쏘면 괴물 처치로 친다', () => {
   const s = quietGame();
   const a = humansOn(s, 0)[0];
@@ -195,7 +272,7 @@ test('셔터는 일정 시간 뒤 올라가고 새 직원 2~3명이 들어온다
     keepOnly(s, 2, 1);
     aimAt(s, turn(s, humansOn(s, 2)[0]));
     assert.ok(until(s, () => s.floors[2].status === 'closed'));
-    advance(s, SHUTTER.closedTime - 0.1);
+    advance(s, s.params.shutterTime - 0.1);
     assert.equal(s.floors[2].cover, 1);
     assert.ok(until(s, () => s.floors[2].status === 'open', 2));
     assert.equal(s.floors[2].devastated, false);
@@ -214,7 +291,7 @@ test('셔터가 내려간 층은 총알이 막히고 괴물이 드나들지 못�
     keepOnly(s, floor, 1);
     turn(s, humansOn(s, floor)[0]);
   }
-  advance(s, SHUTTER.closedTime - 0.2, () => {
+  advance(s, s.params.shutterTime - 0.2, () => {
     assert.ok(monsters(s).every((m) => m.floor !== 2));
   });
   assert.equal(s.floors[2].status, 'closed');
