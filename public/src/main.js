@@ -320,12 +320,23 @@ addEventListener('focus', () => sound.resume());
 document.addEventListener('visibilitychange', () => (document.hidden ? sound.suspend() : sound.resume()));
 // 브라우저는 무언가를 누른 뒤에만 소리를 허용한다. 버튼보다 먼저 받아, 처음 누른 START 의 총성부터 들리게 한다
 for (const type of ['pointerdown', 'keydown', 'click']) addEventListener(type, () => sound.start(), { capture: true });
+// 모든 버튼은 커서가 닿을 때와 누를 때 소리를 낸다. START 를 누르면 대신 총성이 난다
+let hovered = null;
+let pressedAt = 0;
+addEventListener('pointerover', (e) => {
+  const button = e.target.closest?.('button') ?? null;
+  if (button === hovered) return;
+  hovered = button;
+  // 누른 뒤 화면이 바뀌어 커서 밑에 새 버튼이 온 것은 가리킨 것으로 치지 않는다
+  if (button && !button.disabled && performance.now() - pressedAt > 200) sound.hover();
+});
 addEventListener('click', (e) => {
   const button = e.target.closest?.('button');
   if (!button || button.id === 'start') return;
+  pressedAt = performance.now();
+  sound.press();
   if (button.closest('[data-screen="guide"]') && button.id !== 'guide-start') sound.page();
-  else sound.press();
-}, { capture: true });
+});
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) pause(); // 전체화면에서 ESC 를 누르면 브라우저가 전체화면부터 끈다
@@ -386,7 +397,6 @@ const refreshOptions = setupOptions({
   aim,
   sound,
   fullscreen,
-  onPreview: () => sound.shot(),
 });
 $('start').addEventListener('click', shootStart);
 $('option').addEventListener('click', () => !title.shot && openOptions());

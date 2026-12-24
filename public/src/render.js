@@ -1,6 +1,7 @@
 // 규칙 상태를 화면에 옮긴다. 무엇을 어디에 그릴지만 정하고, 그림 자체는 skin.js 와 light.js 가 맡는다.
 // 세계는 960x540 도트 그림판에 그린 뒤 통째로 키워 화면에 옮긴다. 조준경과 글자만 화면 해상도로 그린다.
 import { DOT, FLOOR, ROOMS, VIEW } from './config.js';
+import { NOTE_TIME } from './director.js';
 import { bounds, drawOrder, footY } from './geometry.js';
 import { layer } from './images.js';
 import * as light from './light.js';
@@ -103,6 +104,15 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
     ctx.restore();
   }
   for (const s of director.splats) skin.splat(ctx, s, view.w);
+  for (const n of director.notes) {
+    // 반만 보이는 위층에서 죽었어도 글자는 화면 안에 남는다
+    const y = Math.max(20, baseY - n.y);
+    if (y > VIEW.h) continue;
+    ctx.save();
+    ctx.translate(buildingX + n.x, y);
+    skin.casualty(ctx, n.age, NOTE_TIME);
+    ctx.restore();
+  }
   skin.cue(ctx, view.w, 'up', director.cue.up);
   skin.cue(ctx, view.w, 'down', director.cue.down);
   if (pointer) {

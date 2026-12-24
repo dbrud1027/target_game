@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const SENSITIVITY = { min: 0.2, max: 3, standard: 1 };
 const VOLUME = 0.7;
 
-export function setupOptions({ aim, sound, fullscreen, onPreview }) {
+export function setupOptions({ aim, sound, fullscreen }) {
   const setSensitivity = (value) => {
     aim.sensitivity = value;
     save('sensitivity', value);
@@ -33,10 +33,9 @@ export function setupOptions({ aim, sound, fullscreen, onPreview }) {
     sound.setVolume(Number(e.target.value) / 100);
     refresh();
   });
-  $('opt-volume').addEventListener('change', onPreview); // 손을 뗐을 때 한 발 들려준다
+  $('opt-volume').addEventListener('change', () => sound.press()); // 손을 뗐을 때 바뀐 크기로 한 번 들려준다
   $('opt-sound').addEventListener('click', () => {
     sound.setMuted(!sound.muted);
-    if (!sound.muted) onPreview();
     refresh();
   });
   $('opt-fullscreen').addEventListener('click', () => {

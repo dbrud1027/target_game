@@ -171,3 +171,43 @@ test('정전이 되면 핏자국만 빛나고, 층을 초토화한 괴물에게 
   await page.waitForFunction(() => document.querySelector('#hud-floors .culprit')?.textContent.includes('2F'));
   assert.deepEqual(game.errors, []);
 });
+
+test('직원을 잘못 쏘면 죽은 그 자리에 무고한 희생 +1 이 노랗게 잠깐 뜨고, 증상자와 괴물에게는 뜨지 않는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await game.start();
+  // 셋이 뭉쳐 서 있는 가운데 한 명만 쏜다
+  const ids = await game.state(() => {
+    const s = __game.state;
+    const group = s.actors.filter((a) => a.floor === __game.camera.target && a.type === 'human').slice(0, 3);
+    s.actors = s.actors.filter((a) => a.floor !== __game.camera.target || group.includes(a));
+    group.forEach((a, i) => Object.assign(a, { x: 300 + i * 34, state: 'work', timer: 99, partner: null, goal: null }));
+    return group.map((a) => a.id);
+  });
+  const x = await game.state(() => __game.state.actors.find((a) => a.floor === __game.camera.target && a.x > 320 && a.x < 350).x);
+  await game.clickActor(ids[1], 'body');
+  await page.waitForFunction(() => __game.director.notes.length === 1);
+  assert.equal(await game.state(() => __game.director.notes[0].x), x, '죽은 직원의 자리에 뜬다');
+  await page.waitForTimeout(150);
+  const yellow = () => page.evaluate(() => {
+    const { director, view, camera } = __game;
+    const n = director.notes[0];
+    const scale = view.scale * devicePixelRatio;
+    const cx = ((view.w - 540) / 2 + n.x) * scale;
+    const cy = view.top * devicePixelRatio + ((camera.position + 0.5) * 180 + 180 - n.y) * scale;
+    const { data } = document.getElementById('stage').getContext('2d').getImageData(cx - 45 * scale, cy - 34 * scale, 90 * scale, 40 * scale);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 240 && data[i + 1] > 200 && data[i + 1] < 230 && data[i + 2] < 120) count++;
+    return count;
+  });
+  assert.ok((await yellow()) > 300, '노란 글자가 보인다');
+  await page.waitForFunction(() => __game.director.notes.length === 0, null, { timeout: 4000 });
+
+  await game.state(() => Object.assign(__game.state.actors.find((a) => a.floor === __game.camera.target && a.type === 'human'), { infection: { t: 0.1, total: 99 } }));
+  await game.clickActor(ids[0], 'body');
+  await page.waitForFunction(() => __game.state.kills === 1);
+  assert.equal(await game.state(() => __game.director.notes.length), 0);
+  assert.equal(await game.state(() => __game.state.mistakes), 1);
+  assert.deepEqual(game.errors, []);
+});

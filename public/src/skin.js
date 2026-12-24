@@ -10,6 +10,7 @@ const FONTS = { 8: 'Galmuri11', 10: 'Galmuri14', 16: 'Galmuri11' }; // 글자의
 const W = FLOOR.w * DOT;
 const H = FLOOR.h * DOT;
 const GROUND = (FLOOR.h - FLOOR.base) * DOT; // 층 그림 안의 바닥선
+const CASUALTY = '무고한 희생 +1';
 export const BLOOD = '#00e5ff'; // 피에만 쓰는 형광 시안
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16); // 점묘 무늬
@@ -199,6 +200,16 @@ export function badge(ctx, a, culprit, time) {
     ctx.scale(1 / DOT, 1 / DOT);
     sprite(ctx, 'mark', time % 0.7 < 0.35 ? 'shut' : 'open', 0, (Math.sin(time * 5) * 2 - 153) * DOT);
   }
+}
+
+// 실수로 죽인 직원 위로 잠깐 떠오르는 글자. 밝은 핏자국 위에서도 읽히게 획을 두 도트로 굵히고 검은 테두리를 두른다
+export function casualty(ctx, age, life) {
+  const rise = Math.round(12 * (1 - Math.exp(-age * 7)) * DOT) / DOT;
+  ctx.globalAlpha = Math.min(1, (life - age) / 0.3);
+  const write = (dx, dy, color) => text(ctx, CASUALTY, dx / DOT, dy / DOT - rise, 10, color, 'center');
+  for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) write(dx, dy, '#08090d');
+  write(0, 0, '#ffe14d');
+  write(1, 0, '#ffe14d');
 }
 
 // 조준점에서 멀수록 짙어지는 어둠. scale 은 좌표 1칸이 논리 픽셀의 몇 배인지

@@ -437,7 +437,7 @@ function hunt(s, m, dt) {
     leaveTalk(s, nearest);
     nearest.state = 'grabbed';
     nearest.goal = null;
-    emit(s, 'grab', { floor: m.floor, x: nearest.x, y: footY(nearest), look: nearest.look });
+    emit(s, 'grab', { floor: m.floor, x: nearest.x, y: footY(nearest) });
     return;
   }
   walkTo(m, nearest.x, s.params.monsterSpeed, dt);
@@ -523,7 +523,7 @@ function climb(s, m, dt) {
 function removeActor(s, a, cause) {
   leaveTalk(s, a);
   s.actors = s.actors.filter((b) => b !== a);
-  emit(s, 'death', { id: a.id, actor: a.type, look: a.look, infected: Boolean(a.infection), cause, floor: a.floor, x: a.x, y: footY(a) });
+  emit(s, 'death', { id: a.id, actor: a.type, infected: Boolean(a.infection), cause, floor: a.floor, x: a.x, y: footY(a) });
   if (a.type === 'human') {
     s.corpses.push({ id: a.id, look: a.look, floor: a.floor, x: a.x, lane: a.lane, dir: a.dir, lift: a.lift, age: 0 });
     for (const m of s.actors) if (m.target === a.id) m.target = null;

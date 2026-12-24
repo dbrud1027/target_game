@@ -20,6 +20,7 @@ const SHOT_TRAUMA_MAX = 0.62;
 const KICK = { x: 5, y: 11 }; // 쏘는 순간 화면이 튕기는 거리. 다음 발을 쏠 무렵이면 제자리로 돌아온다
 const IMPACT_TIME = { hit: 0.3, crit: 0.4 };
 const HOLE_TIME = 9;
+export const NOTE_TIME = 1.6;
 const MOVING = new Set(['hunt', 'wander', 'toStairs', 'climb']);
 
 export class Director {
@@ -49,6 +50,7 @@ export class Director {
     this.bits = [];
     this.marks = []; // 총알이 맞은 자리에서 터지는 고리 { x, y, kind, tint, age }
     this.holes = []; // 벽에 남은 총알구멍 { x, y, shape, age }
+    this.notes = []; // 실수로 죽인 직원 위에 뜨는 글자 { x, y, floor, age }
     this.effects = []; // 그림자 효과 { kind, x, y, side, fps, age }. age 가 음수면 아직 기다리는 중
     this.splats = []; // 조준경에 튄 피
     this.scare = null; // 리타이어 순간의 연출 { reason, kind, age }
@@ -75,7 +77,6 @@ export class Director {
         this.flicker(e.floor);
         break;
       case 'grab':
-        this.sound.scream(e.x, e.floor, e.look, 0.45);
         this.hear(e.floor, camera);
         break;
       case 'charge':
@@ -106,7 +107,7 @@ export class Director {
       case 'levelUp':
         this.landed = false;
         this.lightning = 1;
-        this.sound.levelUp(e.floor);
+        this.sound.levelUp();
         break;
       case 'over':
         this.scare = { reason: e.reason, kind: e.kind, age: 0 };
@@ -151,9 +152,12 @@ export class Director {
       return;
     }
     this.burst(e.x, e.y + 24, BLOOD, 34, 210);
-    if (e.cause === 'shot') return;
-    this.sound.splat(e.x, e.floor);
-    this.sound.scream(e.x, e.floor, e.look);
+    if (e.cause === 'shot') {
+      // 여럿이 뭉쳐 있어도 누구를 잘못 쐈는지 알 수 있게, 죽은 그 자리에 글자를 띄운다
+      const close = this.notes.filter((n) => n.age < 0.6 && Math.abs(n.x - e.x) < 90 && n.floor === e.floor).length;
+      if (!e.infected) this.notes.push({ x: e.x, y: e.y + 60 + close * 14, floor: e.floor, age: 0 });
+      return;
+    }
     if (distance < 1) {
       this.shake(0.25);
       this.splats.push({ x: Math.random(), y: rand(0.25, 1), shape: `burst${Math.ceil(rand(1, 4))}`, age: 0 });
@@ -213,6 +217,8 @@ export class Director {
     for (const side of ['up', 'down']) this.cue[side] = Math.max(0, this.cue[side] - dt * 0.9);
     for (const m of this.marks) m.age += dt;
     this.marks = this.marks.filter((m) => m.age < IMPACT_TIME[m.kind]);
+    for (const n of this.notes) n.age += dt;
+    this.notes = this.notes.filter((n) => n.age < NOTE_TIME);
     for (const h of this.holes) h.age += dt;
     this.holes = this.holes.filter((h) => h.age < HOLE_TIME).slice(-40);
     if (this.marker && (this.marker.age += dt) > 0.24) this.marker = null;

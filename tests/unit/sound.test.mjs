@@ -44,14 +44,25 @@ test('총성은 시작하자마자 가장 크고, 건물에 부딪힌 여운이 
   }
 });
 
-test('보고 있는 층의 소리가 가장 크고 또렷하며, 멀어질수록 작고 먹먹하다', () => {
+test('보고 있는 층의 소리가 가장 크고 또렷하며, 바로 위아래 층까지만 들린다', () => {
   assert.equal(hearing(0).gain, 1);
   let last = hearing(0);
-  for (let d = 0.1; d <= 4; d += 0.1) {
+  for (let d = 0.1; d < 1.7; d += 0.1) {
     const now = hearing(d);
-    assert.ok(now.gain < last.gain && now.cutoff < last.cutoff, `${d.toFixed(1)}층`);
+    assert.ok(now.gain < last.gain && now.cutoff <= last.cutoff, `${d.toFixed(1)}층`);
     assert.deepEqual(now, hearing(-d), '위아래가 같다');
     last = now;
   }
-  assert.ok(hearing(1).gain < 0.5 && hearing(2).gain < 0.25);
+  assert.ok(hearing(1).gain > 0.3 && hearing(1).gain < 0.5 && hearing(1).cutoff < 4000);
+  for (const d of [2, 3, 8]) assert.equal(hearing(d).gain, 0, `${d}층 떨어지면 들리지 않는다`);
+});
+
+test('키보드는 둔탁하지 않다: 낮은 소리가 거의 없고 짧게 끊긴다', () => {
+  for (const name of ['key1', 'key2', 'key3', 'key4', 'key5', 'space']) {
+    const [data] = made[name];
+    let low = 0; // 약 500Hz 아래만 남긴다
+    const rest = data.map((v) => (low += (v - low) * (1 - Math.exp((-2 * Math.PI * 500) / RATE))));
+    assert.ok(loud(rest) < loud(data) * 0.35, name);
+    assert.ok(loud(data, 0.02, 0.04) < loud(data, 0, 0.01) * 0.1, `${name}: 0.02초 뒤에는 거의 그친다`);
+  }
 });

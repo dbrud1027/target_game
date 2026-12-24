@@ -67,9 +67,74 @@ test('3D 소리: 층을 옮기면 울리던 소리의 크기와 선명함이 따
   const below = await read();
   await move(-2, 2);
   const above = await read();
-  assert.ok(below[0].gain > 0.95 && below[1].gain < 0.25, JSON.stringify(below));
-  assert.ok(above[0].gain < 0.25 && above[1].gain > 0.95, JSON.stringify(above));
-  assert.ok(below[0].cutoff > below[1].cutoff * 10 && above[1].cutoff > above[0].cutoff * 10, '먼 층의 소리는 먹먹하다');
+  assert.ok(below[0].gain > 0.95 && below[1].gain < 0.01, JSON.stringify(below));
+  assert.ok(above[0].gain < 0.01 && above[1].gain > 0.95, JSON.stringify(above));
+  assert.ok(below[0].cutoff > below[1].cutoff * 5 && above[1].cutoff > above[0].cutoff * 5, '다른 층의 소리는 먹먹하다');
   assert.ok(above[0].pan < -0.3 && above[1].pan > 0.3, '왼쪽의 소리는 왼쪽에서, 오른쪽의 소리는 오른쪽에서');
+  assert.deepEqual(game.errors, []);
+});
+
+// 울린 소리의 이름을 적어 둔다
+const record = (page) => page.evaluate(() => {
+  const { sound } = __game;
+  const { play } = sound;
+  globalThis.heard = [];
+  sound.play = function (name, ...rest) {
+    const voice = play.call(this, name, ...rest);
+    if (voice) heard.push(name);
+    return voice;
+  };
+});
+
+test('버튼은 커서가 닿을 때와 누를 때 소리가 나고, 옵션에서 소리를 켜도 총성은 나지 않는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await page.waitForFunction(() => __game.sound.ready, null, { timeout: 60000 });
+  await page.keyboard.press('Shift'); // 브라우저가 소리를 허용하게 한다
+  await record(page);
+  const menu = async (action) => {
+    await page.evaluate(() => (heard.length = 0));
+    await action();
+    await page.waitForTimeout(60);
+    return page.evaluate(() => heard.filter((n) => ['hover', 'cap', 'paper'].includes(n.replace(/\d$/, '')) || n.startsWith('shot')));
+  };
+  await page.mouse.move(400, 300);
+  assert.deepEqual(await menu(() => page.hover('#start')), ['hover']);
+  assert.deepEqual(await menu(() => page.hover('#option')), ['hover']);
+  assert.deepEqual(await menu(() => page.mouse.down().then(() => page.mouse.up())), ['cap']);
+  await page.waitForTimeout(250);
+  assert.deepEqual(await menu(() => page.hover('#opt-sound')), ['hover']);
+  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['cap'], '소리 끄기');
+  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['cap'], '소리 켜기: 총성이 나지 않는다');
+  assert.equal(await page.textContent('#opt-sound'), '켜짐');
+  await page.click('#opt-close');
+  assert.deepEqual((await menu(() => page.click('#start'))).map((n) => n.replace(/\d$/, '')).filter((n) => n !== 'hover' && n !== 'cap'), ['shot'], 'START 는 총성');
+  assert.deepEqual(game.errors, []);
+});
+
+test('직원은 붙잡히거나 죽어도 소리를 내지 않고, 변이할 때만 앓는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await page.waitForFunction(() => __game.sound.ready, null, { timeout: 60000 });
+  await game.start();
+  await record(page);
+  const ids = await game.state(() => {
+    const s = __game.state;
+    const [sick, victim] = s.actors.filter((a) => a.type === 'human' && a.floor === __game.camera.target);
+    sick.infection = { t: 0, total: 1.2 };
+    sick.x = 200;
+    victim.x = 260;
+    return [sick.id, victim.id];
+  });
+  await page.waitForFunction(() => heard.some((n) => n.startsWith('groan')));
+  await page.waitForFunction(([, id]) => !__game.state.actors.some((a) => a.id === id) || __game.state.corpses.length > 0, ids, { timeout: 20000 });
+  await page.waitForTimeout(200);
+  const names = await page.evaluate(() => [...new Set(heard)]);
+  assert.ok(names.some((n) => n.startsWith('roar')), `괴물은 포효한다: ${names}`);
+  assert.deepEqual(names.filter((n) => /scream|splat/.test(n)), []);
+  const { groans, sick } = await page.evaluate(() => ({ groans: heard.filter((n) => n.startsWith('groan')).length, sick: __game.state.actors.some((a) => a.infection) }));
+  assert.ok(groans >= 1 && !sick);
   assert.deepEqual(game.errors, []);
 });

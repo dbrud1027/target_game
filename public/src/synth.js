@@ -139,13 +139,14 @@ function gunshot(seed) {
 
 // ───────────── 사무실 ─────────────
 
+// 얇은 사무용 키보드. 바닥을 치는 낮은 소리 없이 '타닥' 하고 가볍게 끊긴다. heavy 가 크면 띄어쓰기처럼 조금 낮고 길다
 function key(seed, heavy = 1) {
   const r = dice(seed);
-  const cap = new Filter(1.6);
-  const pitch = between(r, 0.88, 1.14) / heavy;
-  const up = between(r, 0.062, 0.095);
-  const tick = (t, gain) => (t < 0 ? 0 : (cap.run(r() * 2 - 1, 2700 * pitch).band * fade(t, 0.004) * 2.2 + ring(t, [[1180 * pitch, 0.007, 0.5], [225 * pitch, 0.016, 0.8 * heavy], [3400 * pitch, 0.003, 0.35]])) * gain);
-  return draw(0.17, 0.8, (t) => tick(t, 1) + (t > up ? tick(t - up, 0.38) : 0));
+  const cap = [new Filter(1.1), new Filter(1.1)];
+  const pitch = between(r, 0.9, 1.12) / heavy;
+  const up = between(r, 0.05, 0.08);
+  const tick = (filter, t, gain) => (filter.run(r() * 2 - 1, 5200 * pitch).band * fade(t, 0.0022 * heavy) * 2.4 + ring(t, [[2750 * pitch, 0.0045, 0.5], [4600 * pitch, 0.003, 0.4], [980 * pitch, 0.004, 0.22 * heavy]])) * gain;
+  return draw(0.14, 0.8, (t) => tick(cap[0], t, 1) + (t > up ? tick(cap[1], t - up, 0.42) : 0));
 }
 
 function mouseClick(seed, times = 1) {
@@ -304,9 +305,15 @@ const elevator = () => {
   return draw(2.2, 0.5, (t) => one(t) + two(t));
 };
 
+// 메뉴의 버튼: 커서가 닿으면 살짝 스치는 소리, 누르면 큰 글쇠가 딸깍 들어갔다 나오는 소리
+const hover = () => {
+  const air = new Filter(1.4);
+  const r = dice(31);
+  return draw(0.09, 0.6, (t) => air.run(r() * 2 - 1, 6200).band * fade(t, 0.003) + ring(t, [[1760, 0.012, 0.55], [3520, 0.007, 0.25]]) * rise(t, 0.001));
+};
 const cap = () => {
-  const click = key(77, 1.7);
-  return draw(0.2, 0.8, (t) => (click[Math.round(t * RATE)] ?? 0) + ring(t, [[150, 0.02, 0.5]]));
+  const click = key(77, 1.45);
+  return draw(0.24, 0.85, (t) => (click[Math.round(t * RATE)] ?? 0) + ring(t, [[660, 0.014, 0.4], [1320, 0.02, 0.3]]) + ring(t - 0.07, [[880, 0.012, 0.2]]));
 };
 
 // ───────────── 괴물과 직원 ─────────────
@@ -342,11 +349,6 @@ const roar = (seed) => {
 
 const growl = (seed) => throat(1.7, 0.8, seed, {
   pitch: (p) => 39 + 9 * Math.sin(p * 5), mouth: [[210, 1.3, 2], [610, 0.7, 3], [1500, 0.2, 4]], rough: 2.8, breath: 0.35, shape: (p) => Math.sin(Math.PI * p) ** 0.8,
-});
-
-const scream = (seed, base, size) => throat(0.95, 0.75, seed, {
-  pitch: (p, t) => base * (1 + 0.75 * Math.sin(Math.PI * Math.min(1, p * 1.25))) * (1 + 0.035 * Math.sin(TAU * 8.5 * t)) * (1 - 0.3 * p),
-  mouth: [[880 * size, 1.2, 5], [1420 * size, 0.9, 6], [2850 * size, 0.5, 6]], rough: 0.7, breath: 0.16, shape: (p) => rise(p, 0.06) * (1 - p) ** 0.9,
 });
 
 const groan = (seed, base) => throat(1.0, 0.55, seed, {
@@ -525,12 +527,12 @@ function space(seed, seconds, time, bright) {
 // 이름 → 만드는 법. 앞에 있는 것부터 미리 만든다
 export const RECIPES = {
   shot1: () => gunshot(1), shot2: () => gunshot(2), shot3: () => gunshot(3),
-  cap, powerDown: () => powerDown(4), rain: () => rain(6), piano, hall: () => space(11, 4.6, 1.15, 3200), office: () => space(21, 0.8, 0.16, 5200),
+  cap, hover, powerDown: () => powerDown(4), rain: () => rain(6), piano, hall: () => space(11, 4.6, 1.15, 3200), office: () => space(21, 0.8, 0.16, 5200),
   key1: () => key(1), key2: () => key(2), key3: () => key(3), key4: () => key(4), key5: () => key(5), space: () => key(6, 1.45),
   click1: () => mouseClick(1), click2: () => mouseClick(2, 2), flicker1: () => flicker(1), flicker2: () => flicker(2),
   heart, thud1: () => thud(1), thud2: () => thud(2), skull: () => skull(1), wall1: () => wall(1), wall2: () => wall(2), clang: () => clang(1),
   roar1: () => roar(1), roar2: () => roar(2), growl1: () => growl(1), growl2: () => growl(2),
-  screamMan: () => scream(1, 290, 0.92), screamWoman: () => scream(2, 520, 1.12), groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
+  groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
   splat1: () => splat(1), splat2: () => splat(2), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
   boom: () => boom(1), shutter: () => shutter(1), charge: () => charge(1), thunder1: () => thunder(1), thunder2: () => thunder(2),
   descend: () => descend(1), toll, second, elevator,

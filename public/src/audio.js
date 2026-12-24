@@ -1,5 +1,6 @@
 // 소리를 들려주는 곳. 파형은 synth.js, 배경 음악은 music.js, 사무실에서 가끔 나는 소리는 ambience.js 가 맡는다.
-// 귀는 지금 보고 있는 층 한가운데에 있다. 그 층의 소리는 크고 또렷하고, 멀수록 작고 먹먹하며, 난 자리에 따라 좌우와 위아래에서 들린다.
+// 귀는 지금 보고 있는 층 한가운데에 있다. 그 층의 소리는 크고 또렷하고, 바로 위아래 층은 작고 먹먹하고, 그보다 먼 층은 들리지 않는다.
+// 난 자리에 따라 좌우와 위아래에서 들린다.
 import { FLOOR, ROOMS } from './config.js';
 import { Music } from './music.js';
 import { load, loadNumber, save } from './storage.js';
@@ -9,8 +10,8 @@ const LOUDEST = 0.9;
 const VOICES = { shots: 3, spots: 36 }; // 한꺼번에 울리는 총성의 여운과, 건물 안 소리의 수
 const BULLET = 0.05; // 총성이 난 뒤 총알이 닿기까지. 맞는 소리가 총성에 묻히지 않는다
 const EAR = { x: 1.8, y: 1.3, z: -1.2, pan: 0.55 }; // 건물 끝까지의 가로 거리, 한 층의 높이, 건물까지의 거리, 좌우를 더 벌리는 정도
-// 몇 층 떨어졌는지 → [크기, 벽과 바닥을 지나고 남는 높은 소리의 한계(Hz)]
-const HEARING = [[1, 18000], [0.42, 1500], [0.2, 650], [0.1, 380], [0.05, 260]];
+export const REACH = 1.7; // 이만큼 떨어진 층부터는 들리지 않는다. 바로 위아래 층(1)까지만 들린다
+const NEXT = { gain: 0.4, cutoff: 3000 }; // 바로 위아래 층의 크기와, 벽과 바닥을 지나고 남는 높은 소리의 한계(Hz)
 const SCENES = {
   title: { world: 1, veil: 18000 },
   guide: { world: 0.3, veil: 900 },
@@ -24,10 +25,9 @@ const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function hearing(distance) {
-  const d = Math.min(HEARING.length - 1, Math.abs(distance));
-  const i = Math.min(HEARING.length - 2, Math.floor(d));
-  const [gain, cutoff] = [0, 1].map((k) => HEARING[i][k] * (HEARING[i + 1][k] / HEARING[i][k]) ** (d - i));
-  return { gain, cutoff };
+  const d = Math.abs(distance);
+  const fade = Math.min(1, Math.max(0, (REACH - d) / (REACH - 1)));
+  return { gain: NEXT.gain ** Math.min(1, d) * fade, cutoff: 18000 * (NEXT.cutoff / 18000) ** Math.min(1, d) };
 }
 
 export class Sound {
@@ -128,7 +128,7 @@ export class Sound {
   setMuted(muted) {
     this.muted = muted;
     save('muted', muted ? 1 : 0);
-    if (this.ctx) this.ease(this.master.gain, this.loudness, 0.01);
+    if (this.ctx) this.ease(this.master.gain, this.loudness, 0.003); // 켜면서 누른 버튼 소리의 앞부분이 잘리지 않게 빠르게
   }
 
   setVolume(volume) {
@@ -170,12 +170,12 @@ export class Sound {
 
   // ───────────── 소리 하나 ─────────────
 
-  // 건물 안에 소리 나는 자리를 만든다. carry 는 먼 층에서도 들려야 하는 정도 0~1
-  spot(x, floor, { gain = 1, carry = 0, held = false } = {}) {
+  // 건물 안에 소리 나는 자리를 만든다. held 는 소리가 끝나도 남겨 둘 자리
+  spot(x, floor, { gain = 1, held = false } = {}) {
     if (!this.ctx || (!held && this.spots.size >= VOICES.spots)) return null;
     const { ctx } = this;
     const spot = {
-      x, floor, gain, carry, held, playing: 0, sources: [],
+      x, floor, gain, held, playing: 0, sources: [],
       level: new GainNode(ctx, { gain: 0 }),
       wall: new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0.4 }),
       head: new PannerNode(ctx, { panningModel: 'HRTF', rolloffFactor: 0, positionZ: EAR.z }),
@@ -193,8 +193,8 @@ export class Sound {
     const { gain, cutoff } = hearing(away);
     const across = (spot.x - FLOOR.w / 2) / (FLOOR.w / 2); // -1 왼쪽 끝, 1 오른쪽 끝
     for (const [param, value] of [
-      [spot.level.gain, spot.gain * (gain + (1 - gain) * spot.carry)],
-      [spot.wall.frequency, cutoff + spot.carry * 900],
+      [spot.level.gain, spot.gain * gain],
+      [spot.wall.frequency, cutoff],
       [spot.head.positionX, across * EAR.x],
       [spot.head.positionY, away * EAR.y],
       [spot.side.pan, across * EAR.pan],
@@ -237,10 +237,10 @@ export class Sound {
     return { source, level, rate };
   }
 
-  // 건물 안 (x, 층)에서 한 번 울린다
-  at(name, x, floor, { gain, carry, ...how } = {}) {
-    if (!this.buffers[name] || hearing(floor - this.ear).gain + (carry ?? 0) < 0.06) return null;
-    return this.play(name, this.spot(x, floor, { gain, carry }), how);
+  // 건물 안 (x, 층)에서 한 번 울린다. 들리지 않는 층의 소리는 만들지 않는다. always 는 나중에 그 층으로 가면 들려야 하는 긴 소리
+  at(name, x, floor, { gain, always = false, ...how } = {}) {
+    if (!this.buffers[name] || (!always && hearing(floor - this.ear).gain < 0.02)) return null;
+    return this.play(name, this.spot(x, floor, { gain }), how);
   }
 
   // ───────────── 총 ─────────────
@@ -270,7 +270,7 @@ export class Sound {
     const inside = x > 0 && x < FLOOR.w && y > 0;
     const [name, gain] = { shutter: ['clang', 0.6], miss: [inside && pick(['wall1', 'wall2']), 0.5] }[kind] ?? [flesh, 1.1];
     if (name) this.at(name, x, floor, { gain, rate: rand(0.92, 1.1), delay: BULLET });
-    if (kind === 'human' || kind === 'infected') this.at(pick(['splat1', 'splat2']), x, floor, { gain: 0.9, delay: BULLET });
+    if (kind === 'infected') this.at(pick(['splat1', 'splat2']), x, floor, { gain: 0.9, delay: BULLET });
     if (kind === 'human') this.play('toll', this.front, { gain: 0.32, rate: 1.19, delay: 0.12 }); // 쏘면 안 될 사람을 쐈다
   }
 
@@ -288,27 +288,20 @@ export class Sound {
   // ───────────── 괴물과 직원 ─────────────
 
   roar(x, floor, kind) {
-    this.at(pick(['roar1', 'roar2']), x, floor, { gain: 1, carry: 0.12, rate: ROAR_PITCH[kind] * rand(0.95, 1.05) });
+    this.at(pick(['roar1', 'roar2']), x, floor, { gain: 1, rate: ROAR_PITCH[kind] * rand(0.95, 1.05) });
   }
 
   growl(x, floor, kind) {
     this.at(pick(['growl1', 'growl2']), x, floor, { gain: 0.42, rate: ROAR_PITCH[kind] * rand(0.92, 1.08) });
   }
 
-  scream(x, floor, look, gain = 0.6) {
-    this.at(look === 'woman' ? 'screamWoman' : 'screamMan', x, floor, { gain, carry: 0.06, rate: rand(0.9, 1.14) });
-  }
-
+  // 직원의 목소리는 변이할 때 앓는 소리 하나뿐이다. 붙잡히거나 죽을 때는 소리를 내지 않는다
   groan(x, floor, look) {
     this.at(look === 'woman' ? 'groanWoman' : 'groanMan', x, floor, { gain: 0.5, rate: rand(0.9, 1.08) });
   }
 
   step(x, floor) {
     this.at(pick(['stomp1', 'stomp2']), x, floor, { gain: 0.46, rate: rand(0.9, 1.1) });
-  }
-
-  splat(x, floor, gain = 0.8) {
-    this.at(pick(['splat1', 'splat2']), x, floor, { gain, rate: rand(0.85, 1.12) });
   }
 
   // 괴물이 그림자 조각으로 흩어진다. 힘을 모으고 있었다면 그 소리도 끊긴다
@@ -320,7 +313,7 @@ export class Sound {
   // 폭주를 모으는 소리. 터지는 순간에 맞춰 부풀어 오른다
   charge(id, x, floor, seconds) {
     if (!this.buffers.charge) return;
-    const voice = this.at('charge', x, floor, { gain: 0.95, carry: 0.14, rate: this.buffers.charge.duration / seconds });
+    const voice = this.at('charge', x, floor, { gain: 0.95, always: true, rate: this.buffers.charge.duration / seconds });
     if (voice) this.charges.set(id, voice);
   }
 
@@ -333,7 +326,7 @@ export class Sound {
   }
 
   boom(x, floor, gain = 1) {
-    this.at('boom', x, floor, { gain, carry: 0.15 });
+    this.at('boom', x, floor, { gain });
   }
 
   // 폭주가 터진다. 모으던 소리는 여기서 끝난다
@@ -349,12 +342,12 @@ export class Sound {
   // ───────────── 건물 ─────────────
 
   shutter(floor, up = false) {
-    this.at('shutter', FLOOR.w / 2, floor, { gain: up ? 0.5 : 0.85, carry: 0.05, rate: up ? 1.2 : 1 });
+    this.at('shutter', FLOOR.w / 2, floor, { gain: up ? 0.5 : 0.85, rate: up ? 1.2 : 1 });
   }
 
   // 새 직원이 엘리베이터로 출근한다
   arrive(floor) {
-    this.at('elevator', FLOOR.stairX, floor, { gain: 0.55, carry: 0.05 });
+    this.at('elevator', FLOOR.stairX, floor, { gain: 0.55 });
   }
 
   flicker(floor) {
@@ -362,7 +355,7 @@ export class Sound {
   }
 
   blackout(floor) {
-    this.at('powerDown', FLOOR.w / 2, floor, { gain: 0.8, carry: 0.05 });
+    this.at('powerDown', FLOOR.w / 2, floor, { gain: 0.8 });
   }
 
   // 번쩍인 뒤 조금 늦게 바깥에서 들려온다
@@ -375,9 +368,9 @@ export class Sound {
   }
 
   // 새 층이 하늘에서 내려온다. 바닥에 닿을 때의 굉음은 연출(director.js)이 따로 부른다
-  levelUp(floor) {
+  levelUp() {
     this.play('toll', this.front, { gain: 0.5 });
-    this.at('descend', FLOOR.w / 2, floor, { gain: 0.9, carry: 0.6 });
+    this.play('descend', this.front, { gain: 0.7 });
   }
 
   over(reason, kind) {
@@ -388,9 +381,13 @@ export class Sound {
     else this.play('heart', this.front, { gain: 0.8, rate: 0.7, delay: 0.5 });
   }
 
-  // 버튼을 누르는 소리와 종이를 넘기는 소리
+  // 버튼에 커서가 닿는 소리, 누르는 소리, 종이를 넘기는 소리
+  hover() {
+    this.play('hover', this.front, { gain: 0.34, rate: rand(0.97, 1.03) });
+  }
+
   press() {
-    this.play('cap', this.front, { gain: 0.4, rate: rand(0.95, 1.05) });
+    this.play('cap', this.front, { gain: 0.75, rate: rand(0.97, 1.03) });
   }
 
   page() {
