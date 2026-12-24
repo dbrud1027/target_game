@@ -21,6 +21,9 @@ test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 GAME OVER 화면이 �
   const { page } = game;
   await game.start();
   const monster = await makeMonster(game, 1, 3);
+  // 자리를 알아내고 클릭하는 사이에 걸어가 버리지 않게 세워 두고, 화면의 흔들림이 멎기를 기다린다
+  await page.evaluate((id) => Object.assign(__game.state.actors.find((a) => a.id === id), { state: 'rest', timer: 99 }), monster);
+  await page.waitForFunction(() => __game.director.trauma === 0);
   await game.clickActor(monster, 'head');
   assert.deepEqual(await game.state(() => [__game.state.kills, __game.state.mistakes]), [1, 0], '머리 한 발에 처치');
   await page.waitForFunction(() => document.getElementById('hud-kills').textContent === '1');
@@ -203,6 +206,7 @@ test('직원을 잘못 쏘면 죽은 그 자리에 무고한 희생 +1 이 노�
   });
   assert.ok((await yellow()) > 300, '노란 글자가 보인다');
   await page.waitForFunction(() => __game.director.notes.length === 0, null, { timeout: 4000 });
+  assert.equal(await page.evaluate(async () => (await import('/src/director.js')).NOTE_TIME), 1, '1초 동안만 뜬다');
 
   await game.state(() => Object.assign(__game.state.actors.find((a) => a.floor === __game.camera.target && a.type === 'human'), { infection: { t: 0.1, total: 99 } }));
   await game.clickActor(ids[0], 'body');

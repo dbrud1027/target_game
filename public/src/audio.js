@@ -270,7 +270,6 @@ export class Sound {
     const inside = x > 0 && x < FLOOR.w && y > 0;
     const [name, gain] = { shutter: ['clang', 0.6], miss: [inside && pick(['wall1', 'wall2']), 0.5] }[kind] ?? [flesh, 1.1];
     if (name) this.at(name, x, floor, { gain, rate: rand(0.92, 1.1), delay: BULLET });
-    if (kind === 'infected') this.at(pick(['splat1', 'splat2']), x, floor, { gain: 0.9, delay: BULLET });
     if (kind === 'human') this.play('toll', this.front, { gain: 0.32, rate: 1.19, delay: 0.12 }); // 쏘면 안 될 사람을 쐈다
   }
 
@@ -279,7 +278,7 @@ export class Sound {
     this.music?.cut();
     this.shot(1.1);
     this.play('skull', this.front, { gain: 0.5, rate: 1.5, delay: 0.03 });
-    this.play('cap', this.front, { gain: 0.5, rate: 0.7, delay: 0.09 });
+    this.play('space', this.front, { gain: 0.6, rate: 0.6, delay: 0.09 });
     this.play('powerDown', this.front, { gain: 0.9, delay: 0.46 });
     this.play('flicker2', this.front, { gain: 0.3, rate: 0.8, delay: 0.66 });
     setTimeout(() => this.clear(), 460);
@@ -302,6 +301,11 @@ export class Sound {
 
   step(x, floor) {
     this.at(pick(['stomp1', 'stomp2']), x, floor, { gain: 0.46, rate: rand(0.9, 1.1) });
+  }
+
+  // 직원의 피가 뿌려진다. 총에 맞았으면 총알이 닿는 순간에, 한꺼번에 여럿이 죽으면 조금씩 어긋나게
+  spray(x, floor, shot) {
+    this.at(pick(['spray1', 'spray2', 'spray3']), x, floor, { gain: 0.95, rate: rand(0.9, 1.1), delay: shot ? BULLET : rand(0, 0.1) });
   }
 
   // 괴물이 그림자 조각으로 흩어진다. 힘을 모으고 있었다면 그 소리도 끊긴다
@@ -383,11 +387,11 @@ export class Sound {
 
   // 버튼에 커서가 닿는 소리, 누르는 소리, 종이를 넘기는 소리
   hover() {
-    this.play('hover', this.front, { gain: 0.34, rate: rand(0.97, 1.03) });
+    this.play('hover', this.front, { gain: 0.4 });
   }
 
   press() {
-    this.play('cap', this.front, { gain: 0.75, rate: rand(0.97, 1.03) });
+    this.play('press', this.front, { gain: 0.6 });
   }
 
   page() {

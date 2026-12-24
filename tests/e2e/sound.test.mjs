@@ -97,23 +97,23 @@ test('버튼은 커서가 닿을 때와 누를 때 소리가 나고, 옵션에�
     await page.evaluate(() => (heard.length = 0));
     await action();
     await page.waitForTimeout(60);
-    return page.evaluate(() => heard.filter((n) => ['hover', 'cap', 'paper'].includes(n.replace(/\d$/, '')) || n.startsWith('shot')));
+    return page.evaluate(() => heard.filter((n) => ['hover', 'press', 'paper'].includes(n.replace(/\d$/, '')) || n.startsWith('shot')));
   };
   await page.mouse.move(400, 300);
   assert.deepEqual(await menu(() => page.hover('#start')), ['hover']);
   assert.deepEqual(await menu(() => page.hover('#option')), ['hover']);
-  assert.deepEqual(await menu(() => page.mouse.down().then(() => page.mouse.up())), ['cap']);
+  assert.deepEqual(await menu(() => page.mouse.down().then(() => page.mouse.up())), ['press']);
   await page.waitForTimeout(250);
   assert.deepEqual(await menu(() => page.hover('#opt-sound')), ['hover']);
-  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['cap'], '소리 끄기');
-  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['cap'], '소리 켜기: 총성이 나지 않는다');
+  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['press'], '소리 끄기');
+  assert.deepEqual(await menu(() => page.click('#opt-sound')), ['press'], '소리 켜기: 총성이 나지 않는다');
   assert.equal(await page.textContent('#opt-sound'), '켜짐');
   await page.click('#opt-close');
-  assert.deepEqual((await menu(() => page.click('#start'))).map((n) => n.replace(/\d$/, '')).filter((n) => n !== 'hover' && n !== 'cap'), ['shot'], 'START 는 총성');
+  assert.deepEqual((await menu(() => page.click('#start'))).map((n) => n.replace(/\d$/, '')).filter((n) => n !== 'hover' && n !== 'press'), ['shot'], 'START 는 총성');
   assert.deepEqual(game.errors, []);
 });
 
-test('직원은 붙잡히거나 죽어도 소리를 내지 않고, 변이할 때만 앓는다', async (t) => {
+test('직원은 붙잡히거나 죽어도 목소리를 내지 않고 피가 뿌려지는 소리만 난다. 목소리는 변이할 때 앓는 소리뿐이다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);
   const { page } = game;
@@ -133,7 +133,8 @@ test('직원은 붙잡히거나 죽어도 소리를 내지 않고, 변이할 때
   await page.waitForTimeout(200);
   const names = await page.evaluate(() => [...new Set(heard)]);
   assert.ok(names.some((n) => n.startsWith('roar')), `괴물은 포효한다: ${names}`);
-  assert.deepEqual(names.filter((n) => /scream|splat/.test(n)), []);
+  assert.ok(names.some((n) => n.startsWith('spray')), `피가 뿌려진다: ${names}`);
+  assert.deepEqual(names.filter((n) => n.includes('scream')), []);
   const { groans, sick } = await page.evaluate(() => ({ groans: heard.filter((n) => n.startsWith('groan')).length, sick: __game.state.actors.some((a) => a.infection) }));
   assert.ok(groans >= 1 && !sick);
   assert.deepEqual(game.errors, []);

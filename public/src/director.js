@@ -20,7 +20,7 @@ const SHOT_TRAUMA_MAX = 0.62;
 const KICK = { x: 5, y: 11 }; // 쏘는 순간 화면이 튕기는 거리. 다음 발을 쏠 무렵이면 제자리로 돌아온다
 const IMPACT_TIME = { hit: 0.3, crit: 0.4 };
 const HOLE_TIME = 9;
-export const NOTE_TIME = 1.6;
+export const NOTE_TIME = 1;
 const MOVING = new Set(['hunt', 'wander', 'toStairs', 'climb']);
 
 export class Director {
@@ -152,6 +152,7 @@ export class Director {
       return;
     }
     this.burst(e.x, e.y + 24, BLOOD, 34, 210);
+    this.sound.spray(e.x, e.floor, e.cause === 'shot');
     if (e.cause === 'shot') {
       // 여럿이 뭉쳐 있어도 누구를 잘못 쐈는지 알 수 있게, 죽은 그 자리에 글자를 띄운다
       const close = this.notes.filter((n) => n.age < 0.6 && Math.abs(n.x - e.x) < 90 && n.floor === e.floor).length;

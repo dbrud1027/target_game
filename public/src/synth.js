@@ -305,16 +305,10 @@ const elevator = () => {
   return draw(2.2, 0.5, (t) => one(t) + two(t));
 };
 
-// 메뉴의 버튼: 커서가 닿으면 살짝 스치는 소리, 누르면 큰 글쇠가 딸깍 들어갔다 나오는 소리
-const hover = () => {
-  const air = new Filter(1.4);
-  const r = dice(31);
-  return draw(0.09, 0.6, (t) => air.run(r() * 2 - 1, 6200).band * fade(t, 0.003) + ring(t, [[1760, 0.012, 0.55], [3520, 0.007, 0.25]]) * rise(t, 0.001));
-};
-const cap = () => {
-  const click = key(77, 1.45);
-  return draw(0.24, 0.85, (t) => (click[Math.round(t * RATE)] ?? 0) + ring(t, [[660, 0.014, 0.4], [1320, 0.02, 0.3]]) + ring(t - 0.07, [[880, 0.012, 0.2]]));
-};
+// 메뉴의 버튼. 키보드(짧은 잡음)와 헷갈리지 않게 음이 있는 소리로 만든다. 배경 음악과 같은 라단조의 음이라 겹쳐도 어울린다
+// 커서가 닿으면 낮고 부드러운 '통', 누르면 두 음이 겹친 묵직한 '둥'
+const hover = () => draw(0.26, 0.6, (t) => ring(t, [[293.7, 0.05, 1], [587.3, 0.022, 0.25]]) * rise(t, 0.004));
+const press = () => draw(0.6, 0.85, (t) => ring(t, [[146.8, 0.1, 0.7], [220, 0.13, 0.9], [293.7, 0.1, 0.6], [440, 0.07, 0.4], [587.3, 0.05, 0.2]]) * rise(t, 0.003));
 
 // ───────────── 괴물과 직원 ─────────────
 
@@ -380,16 +374,27 @@ const wall = (seed) => {
 
 const clang = (k) => draw(1.1, 0.7, (t) => ring(t, [[310 * k, 0.3, 0.8], [742 * k, 0.22, 0.7], [1190 * k, 0.16, 0.6], [1830 * k, 0.1, 0.5], [2960 * k, 0.05, 0.4], [88, 0.06, 1]]));
 
-const splat = (seed) => {
+// 피가 '촥' 하고 뿌려진다. 물줄기가 한 번에 터져 나가고, 벽과 바닥에 방울이 후두둑 떨어진다
+const spray = (seed) => {
   const r = dice(seed);
-  const wet = new Filter(1.3);
-  const drops = Array.from({ length: 14 }, () => [0.04 + r() ** 2 * 0.55, between(r, 380, 1500), r()]);
-  return draw(0.8, 0.8, (t) => {
-    const gush = wet.run(r() * 2 - 1, 380 + 1900 * fade(t, 0.05)).band * fade(t, 0.09) * 2.6;
-    return gush + ring(t, [[74, 0.06, 1.3]]) + drops.reduce((v, [at, hz, g]) => {
-      const s = t - at;
-      return s > 0 && s < 0.06 ? v + Math.sin(TAU * hz * (1 + s * 9) * s) * fade(s, 0.012) * g * 0.5 : v;
-    }, 0);
+  const [jet, sheet, wet, skin] = [new Filter(0.9), new Filter(1), new Filter(1.2), new Filter(0.6)];
+  const drops = Array.from({ length: 26 }, () => {
+    const at = 0.09 + r() ** 1.8 * 0.5;
+    return { at, gain: between(r, 0.25, 0.8) * (1 - at), hz: between(r, 800, 2600), filter: new Filter(2.2) };
+  });
+  let grain = 1;
+  return draw(0.8, 0.9, (t) => {
+    if (r() < 0.02) grain = between(r, 0.45, 1.25); // 고르지 않은 물결이라야 바람 소리가 아니라 액체로 들린다
+    const n = r() * 2 - 1;
+    const burst = jet.run(n, 850 + 3000 * fade(t, 0.045)).band * rise(t, 0.006) * fade(t, 0.055) * 2.4;
+    const slap = t > 0.045 ? sheet.run(r() * 2 - 1, 1500).band * fade(t - 0.045, 0.07) * 1.5 : 0;
+    const body = wet.run(r() * 2 - 1, 380).band * fade(t, 0.06) * 2.6;
+    let v = (burst + slap) * grain + body;
+    for (const d of drops) {
+      const s = t - d.at;
+      if (s > 0 && s < 0.05) v += d.filter.run(r() * 2 - 1, d.hz).band * fade(s, 0.007) * d.gain;
+    }
+    return skin.run(v, 5200).low; // 바람 새는 듯한 가장 높은 소리는 덜어 낸다
   });
 };
 
@@ -527,13 +532,13 @@ function space(seed, seconds, time, bright) {
 // 이름 → 만드는 법. 앞에 있는 것부터 미리 만든다
 export const RECIPES = {
   shot1: () => gunshot(1), shot2: () => gunshot(2), shot3: () => gunshot(3),
-  cap, hover, powerDown: () => powerDown(4), rain: () => rain(6), piano, hall: () => space(11, 4.6, 1.15, 3200), office: () => space(21, 0.8, 0.16, 5200),
+  press, hover, powerDown: () => powerDown(4), rain: () => rain(6), piano, hall: () => space(11, 4.6, 1.15, 3200), office: () => space(21, 0.8, 0.16, 5200),
   key1: () => key(1), key2: () => key(2), key3: () => key(3), key4: () => key(4), key5: () => key(5), space: () => key(6, 1.45),
   click1: () => mouseClick(1), click2: () => mouseClick(2, 2), flicker1: () => flicker(1), flicker2: () => flicker(2),
   heart, thud1: () => thud(1), thud2: () => thud(2), skull: () => skull(1), wall1: () => wall(1), wall2: () => wall(2), clang: () => clang(1),
   roar1: () => roar(1), roar2: () => roar(2), growl1: () => growl(1), growl2: () => growl(2),
   groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
-  splat1: () => splat(1), splat2: () => splat(2), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
+  spray1: () => spray(1), spray2: () => spray(2), spray3: () => spray(3), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
   boom: () => boom(1), shutter: () => shutter(1), charge: () => charge(1), thunder1: () => thunder(1), thunder2: () => thunder(2),
   descend: () => descend(1), toll, second, elevator,
   phone, printer: () => printer(1), paper1: () => paper(1), paper2: () => paper(2), chair: () => creak(1, 62, 0.5), wood: () => creak(2, 31, 0.9),

@@ -57,12 +57,17 @@ test('보고 있는 층의 소리가 가장 크고 또렷하며, 바로 위아�
   for (const d of [2, 3, 8]) assert.equal(hearing(d).gain, 0, `${d}층 떨어지면 들리지 않는다`);
 });
 
-test('키보드는 둔탁하지 않다: 낮은 소리가 거의 없고 짧게 끊긴다', () => {
+// 약 500Hz 아래의 낮은 소리가 차지하는 비율
+const lowShare = (data) => {
+  let low = 0;
+  return loud(data.map((v) => (low += (v - low) * (1 - Math.exp((-2 * Math.PI * 500) / RATE))))) / loud(data);
+};
+
+test('키보드는 가볍고 짧게 끊기고, 버튼은 그와 뚜렷이 다른 낮은 음이다', () => {
+  for (const name of ['hover', 'press']) assert.ok(lowShare(made[name][0]) > 0.7, name);
   for (const name of ['key1', 'key2', 'key3', 'key4', 'key5', 'space']) {
     const [data] = made[name];
-    let low = 0; // 약 500Hz 아래만 남긴다
-    const rest = data.map((v) => (low += (v - low) * (1 - Math.exp((-2 * Math.PI * 500) / RATE))));
-    assert.ok(loud(rest) < loud(data) * 0.35, name);
+    assert.ok(lowShare(data) < 0.35, name);
     assert.ok(loud(data, 0.02, 0.04) < loud(data, 0, 0.01) * 0.1, `${name}: 0.02초 뒤에는 거의 그친다`);
   }
 });
