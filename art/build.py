@@ -31,7 +31,6 @@ HEADS = {
     'executive': ((17, 21), [(50, 154), (40, 158), (51, 154), (32, 178), (-16, 177), (8, 160)]),
 }
 BLOOD = [f'{kind}{k}' for kind in ('burst', 'wall', 'pool') for k in (1, 2, 3, 4)]
-NEON_BLOOD = 20
 SHADOW = ['death1', 'death2', 'death3', 'death4', 'blast1', 'blast2', 'blast3', 'blast4']
 
 GREYS = 14  # 팔레트 앞쪽 14색이 검정에서 흰색으로 가는 회색
@@ -337,7 +336,7 @@ def logo(name):
 
 
 # 버튼: 원본, 줄 수, 몇째 줄, 크기 비율
-KEYS = {'start': ('start_buttons', 3, 1, 1), 'option': ('ui_keys', 4, 0, 0.74), 'key': ('ui_keys', 4, 1, 1), 'left': ('ui_keys', 4, 2, 0.6), 'right': ('ui_keys', 4, 3, 0.6)}
+KEYS = {'start': ('start_buttons', 3, 1, 1), 'key': ('ui_keys', 4, 1, 1), 'left': ('ui_keys', 4, 2, 0.6), 'right': ('ui_keys', 4, 3, 0.6)}
 
 
 def button(name):
@@ -395,6 +394,14 @@ def impact(name):
     return centred(name, cells, 136, names, 4)
 
 
+def icon(name):
+    """작은 아이콘. option 은 타이틀의 톱니바퀴, mark 는 층을 초토화한 괴물 위에 뜨는 해골"""
+    a = px.snap(px.load('ui_icons'), 15.4)
+    if name == 'option':
+        return centred(name, quarters(px.indexed(a, [8, 9, 10, GREYS - 1, *px.HUE['office'][2:4]]), 2, 2)[:2], 30, ['idle', 'lit'], 2)
+    return centred(name, quarters(px.indexed(a, [0, GOLD - 1, GOLD]), 2, 2)[2:], 32, ['shut', 'open'], 2)
+
+
 def mouse(name):
     a = px.indexed(px.snap(px.load(name), 10.4), [4, 7, 9, 12, 13, GOLD, GOLD + 1])
     cells = np.stack([c for c in quarters(a, 1, 4)])
@@ -430,7 +437,7 @@ def bullet(name):
 
 
 def job(name):
-    if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, **dict.fromkeys(KEYS, button)}):
+    if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, 'option': icon, 'mark': icon, **dict.fromkeys(KEYS, button)}):
         return special[name](name)
     if name == 'staff':
         return staff()
@@ -442,7 +449,7 @@ def job(name):
         images = frames(name, MONSTER_DOT, 2, 3, SHADOW_TONE)
         return pack(name, images, MONSTER, 6, [eyes(i) for i in images], HEADS[name.removeprefix('m_')], close=3, grow=2, step=2)
     if name == 'fx_blood':
-        return pack(name, [np.where(i == px.CLEAR, px.CLEAR, NEON_BLOOD) for i in cells(name, 7, 3, 4, {})], BLOOD, 4)
+        return pack(name, [np.where(i == px.CLEAR, px.CLEAR, px.BLOOD) for i in cells(name, 7, 3, 4, {})], BLOOD, 4)
     if name == 'fx_shadow':
         return pack(name, cells(name, 4.2 / 1.5, 2, 4, SHADOW_TONE), SHADOW, 4)
     if name.startswith('room_'):
@@ -464,7 +471,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', *KEYS]
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', 'option', 'mark', *KEYS]
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):

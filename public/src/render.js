@@ -8,8 +8,10 @@ import * as skin from './skin.js';
 
 const STORY = FLOOR.h * DOT;
 const PAD = 2; // 소수점 아래 위치만큼 밀어 옮길 때 가장자리가 비지 않게 하는 여유
+const CULPRIT = '#ffe14d'; // 층을 초토화한 괴물을 두르는 빛
 let sky;
 let dots;
+let neon; // 핏자국만 따로 모은 그림판. 조준경의 어둠 위에 한 번 더 얹어 빛나 보이게 한다
 
 function fit(ctx, width, height) {
   if (!ctx || ctx.canvas.width !== width) return layer(width, height);
@@ -34,11 +36,14 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   const baseY = (camera + 0.5) * FLOOR.h + VIEW.h / 2 + director.offset.y;
   const x0 = Math.floor(buildingX * DOT);
   const y0 = Math.floor(baseY * DOT);
+  neon = fit(neon, wide + PAD * 2, VIEW.h * DOT + PAD * 2);
   dots.translate(PAD, PAD);
+  neon.translate(PAD, PAD);
 
   skin.backdrop(sky, wide, camera, director.lightning);
   skin.rain(sky, wide, time);
   const visible = drawWorld(dots, x0, y0, wide, { game, camera, director, time });
+  const bloody = game.corpses.some((c) => visible.some((v) => v.floor.index === c.floor));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000';
@@ -49,15 +54,19 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   ctx.rect(0, 0, view.w, VIEW.h);
   ctx.clip();
   ctx.imageSmoothingEnabled = false;
-  ctx.save();
-  if (pointer && director.punch > 0.001) {
+  // 쏘는 순간 조준점을 중심으로 화면이 커진다
+  const zoom = () => {
+    ctx.save();
+    if (!pointer || director.punch < 0.001) return;
     ctx.translate(aim.x, aim.y);
     ctx.scale(1 + director.punch, 1 + director.punch);
     ctx.translate(-aim.x, -aim.y);
-  }
+  };
+  zoom();
   const paste = ({ canvas }, dx, dy) => ctx.drawImage(canvas, dx / DOT, dy / DOT, canvas.width / DOT, canvas.height / DOT);
   paste(sky, 0, 0);
-  paste(dots, buildingX * DOT - x0 - PAD, baseY * DOT - y0 - PAD);
+  const slide = { x: buildingX * DOT - x0 - PAD, y: baseY * DOT - y0 - PAD };
+  paste(dots, slide.x, slide.y);
 
   // 글자와 표식
   const at = (x, y, draw) => {
@@ -75,13 +84,24 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   }
   for (const a of game.actors) {
     if (!visible.some((v) => v.floor.index === a.floor && v.floor.cover === 0)) continue;
-    const ruined = a.type === 'monster' ? game.floors.find((f) => f.culprit === a.id) : null;
-    at(a.x, footY(a) - (a.bob ?? 0), () => skin.badge(ctx, a, ruined ? ruined.index + 1 : null));
+    at(a.x, footY(a) - (a.bob ?? 0), () => skin.badge(ctx, a, isCulprit(game, a), time));
   }
   ctx.restore();
 
   // 여기부터는 조준경 쪽이라 화면 흔들림을 타지 않는다
   skin.scope(ctx, view.w, aim.x, aim.y, director.danger, director.beat);
+  if (bloody) {
+    // 조준경이 어둡게 한 만큼 핏자국을 되살린다. 핏자국은 스스로 빛나므로 어둠에 묻히지 않는다
+    neon.setTransform(1, 0, 0, 1, 0, 0);
+    neon.globalCompositeOperation = 'destination-in';
+    neon.fillStyle = skin.vignette(neon, view.w, aim.x * DOT - slide.x, aim.y * DOT - slide.y, director.danger, DOT);
+    neon.fillRect(0, 0, neon.canvas.width, neon.canvas.height);
+    neon.globalCompositeOperation = 'source-over';
+    zoom();
+    ctx.globalCompositeOperation = 'lighter';
+    paste(neon, slide.x, slide.y);
+    ctx.restore();
+  }
   for (const s of director.splats) skin.splat(ctx, s, view.w);
   skin.cue(ctx, view.w, 'up', director.cue.up);
   skin.cue(ctx, view.w, 'down', director.cue.down);
@@ -93,6 +113,9 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   if (director.scare?.reason === 'wiped') skin.jumpscare(ctx, view.w, director.scare);
   ctx.restore();
 }
+
+// 직원을 모두 죽여 층을 초토화한 괴물. 이 괴물을 잡아야 그 층이 복구된다
+export const isCulprit = (game, a) => a.type === 'monster' && game.floors.some((f) => f.culprit === a.id);
 
 // 건물과 그 안의 모두를 도트 그림판에 그린다. (x0, y0) 는 건물 왼쪽 끝과 1층 바닥의 자리. 화면에 보이는 층을 돌려준다
 function drawWorld(d, x0, y0, wide, { game, camera, director, time }) {
@@ -124,7 +147,13 @@ function drawWorld(d, x0, y0, wide, { game, camera, director, time }) {
       if (Math.floor(h.y / FLOOR.h) === floor.index) skin.hole(d, h, x0 + Math.round(h.x * DOT), y0 - Math.round(h.y * DOT) - Math.round(drop * DOT), value);
     }
     const bodies = game.corpses.filter((c) => c.floor === floor.index);
-    for (const c of bodies) skin.stain(d, c, x0, y);
+    // 정전이 되면 핏자국이 네온사인처럼 숨 쉬듯 빛난다
+    const dark = (1 - value) * (0.88 + 0.12 * Math.sin(time * 7 + floor.index));
+    neon.save();
+    neon.beginPath();
+    neon.rect(x0, y, FLOOR.w * DOT, STORY);
+    neon.clip();
+    for (const c of bodies) for (const target of [d, neon]) skin.stain(target, c, x0, y, dark);
     const here = actors.filter((a) => {
       if (!a.climb) return a.floor === floor.index;
       const { bottom, top: head } = bounds(a); // 계단을 오르는 괴물은 두 층에 걸쳐 보인다
@@ -134,21 +163,29 @@ function drawWorld(d, x0, y0, wide, { game, camera, director, time }) {
       if (a.area) skin.dangerArea(d, x0, y, a.area, 1 - a.timer / game.params.skillCharge, time);
     }
     if (bodies.length + here.length > 0) {
-      light.drawLit(d, x0, y, room, (c) => {
+      for (const a of here) {
+        if (isCulprit(game, a)) light.aura(d, x0, y, CULPRIT, 0.7 + 0.3 * Math.sin(time * 8), (c) => skin.actor(c, a, floor.index));
+      }
+      const shape = light.drawLit(d, x0, y, room, (c) => {
         for (const b of bodies) skin.corpse(c, b);
         for (const a of here) skin.actor(c, a, floor.index);
       });
+      neon.globalCompositeOperation = 'destination-out'; // 앞에 선 사람과 괴물에 가린 핏자국은 빛나지 않는다
+      neon.drawImage(shape, x0, y);
       d.translate(x0, y);
       for (const a of here) skin.actor(d, a, floor.index, true); // 정전이 되어도 눈빛은 보인다
       d.translate(-x0, -y);
     }
+    neon.restore();
     light.dust(d, x0, y, id, value, time);
     d.restore();
   }
 
   for (const e of director.effects) skin.effect(d, e, x0 + e.x * DOT, y0 - e.y * DOT);
   for (const { floor, drop } of visible) {
-    if (floor.cover > 0) skin.shutter(d, x0, floorTop(floor.index, drop), floor.cover);
+    if (floor.cover === 0) continue;
+    skin.shutter(d, x0, floorTop(floor.index, drop), floor.cover);
+    neon.clearRect(x0, floorTop(floor.index, drop), FLOOR.w * DOT, Math.round(STORY * floor.cover));
   }
   for (const m of director.marks) skin.impact(d, m, director.impactFrame(m), x0 + Math.round(m.x * DOT), y0 - Math.round(m.y * DOT));
   for (const b of director.bits) {

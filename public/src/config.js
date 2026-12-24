@@ -80,7 +80,7 @@ export function levelParams(level) {
     attackTime: lerp(2.1, 0.7, heat), // 붙잡아 들어 올리고 죽이기까지. 이 사이에 처치하면 직원을 구한다
     restTime: [lerp(1.1, 0.15, heat), lerp(2.1, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
     hp: [level >= 3 ? toughness - 1 : toughness, level >= 3 ? toughness + 1 : toughness],
-    shutterTime: lerp(12, 40, heat), // 셔터가 닫힌 채 복구하는 시간
+    shutterTime: lerp(6, 20, heat), // 셔터가 닫힌 채 복구하는 시간
     skillCharge: lerp(3.6, 2.0, heat), // 폭주를 모으는 시간
     skillCooldown: level >= SKILL.fromLevel ? [lerp(11, 6, heat), lerp(18, 11, heat)] : null,
   };

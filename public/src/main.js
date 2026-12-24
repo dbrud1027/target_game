@@ -9,7 +9,7 @@ import { Guide } from './guide.js';
 import { loadImages } from './images.js';
 import { setup as setupLight } from './light.js';
 import { setupOptions } from './options.js';
-import { render } from './render.js';
+import { isCulprit, render } from './render.js';
 import { createGame, shoot, staffAlive, step, timeLeft } from './sim.js';
 import { load, loadNumber, save } from './storage.js';
 import { Title } from './title.js';
@@ -160,7 +160,6 @@ function showResult() {
     ['버틴 시간', minutes(game.totalTime)],
     ['쌓은 층', `${game.floors.length}층`],
     ['괴물 처치', game.kills],
-    ['셔터 처치', game.shutterKills],
   ];
   $('result-stats').replaceChildren(
     ...stats.map(([name, value]) => {
@@ -211,6 +210,7 @@ function updateHud() {
       i === Math.round(camera.position) && 'here',
       f.status !== 'open' ? 'sealed' : f.devastated && 'ruined',
       game.actors.some((a) => a.area && a.floor === i) && 'alarm',
+      game.actors.some((a) => a.floor === i && isCulprit(game, a)) && 'culprit',
     ];
     const name = state.filter(Boolean).join(' ');
     if (li.className !== name) li.className = name;
@@ -381,11 +381,9 @@ $('start').addEventListener('click', shootStart);
 $('option').addEventListener('click', () => !title.shot && openOptions());
 $('opt-close').addEventListener('click', () => show(optionsFrom));
 $('guide-start').addEventListener('click', start);
-$('guide-back').addEventListener('click', showTitle);
 $('pause-options').addEventListener('click', openOptions);
 $('resume').addEventListener('click', resume);
 $('pause-quit').addEventListener('click', showTitle);
-$('result-again').addEventListener('click', start);
 $('result-quit').addEventListener('click', showTitle);
 
 // ───────────── 루프 ─────────────

@@ -10,7 +10,9 @@ const FONTS = { 8: 'Galmuri11', 10: 'Galmuri14', 16: 'Galmuri11' }; // 글자의
 const W = FLOOR.w * DOT;
 const H = FLOOR.h * DOT;
 const GROUND = (FLOOR.h - FLOOR.base) * DOT; // 층 그림 안의 바닥선
-export const BLOOD = '#00a8ff'; // 피에만 쓰는 색
+export const BLOOD = '#00e5ff'; // 피에만 쓰는 형광 시안
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16); // 점묘 무늬
 
 const rect = (ctx, color, x, y, w, h) => {
   ctx.fillStyle = color;
@@ -60,15 +62,55 @@ export const ground = (ctx, middle, y, width) => tile(ctx, images.ground, middle
 
 const inFloor = (floor, worldY) => H - (worldY - floor * FLOOR.h) * DOT;
 
-// 직원이 죽은 자리. 벽과 바닥에 터진 자국이 남고, 들려 있던 몸은 바닥으로 떨어진다
-export function stain(ctx, c, x, y) {
+// 핏자국에서 번지는 빛. 핏자국 그림을 흐리게 번지게 한 뒤, 도트에 어울리게 몇 단계로 끊고 경계만 점묘로 섞는다
+const HALO = 30; // 빛이 번지는 폭
+const halos = {};
+function halo(frame) {
+  if (halos[frame]) return halos[frame];
+  const { w, h, x: foot, cols, frames } = SHEETS.fx_blood;
+  const k = frames[frame];
+  const c = layer(w + HALO * 2, h + HALO * 2);
+  for (const [blur, power] of [[11, 0.85], [4, 0.45]]) {
+    c.filter = `blur(${blur}px)`;
+    c.globalAlpha = power;
+    c.drawImage(images.fx_blood, (k % cols) * w, Math.floor(k / cols) * h, w, h, HALO, HALO, w, h);
+  }
+  const image = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
+  const color = [1, 3, 5].map((i) => parseInt(BLOOD.slice(i, i + 2), 16));
+  for (let i = 0; i < image.data.length; i += 4) {
+    const at = i / 4;
+    const grain = BAYER[((Math.floor(at / image.width) % 4) * 4) + ((at % image.width) % 4)];
+    const alpha = Math.floor((image.data[i + 3] / 255) * 7 + grain) / 7;
+    image.data.set([...color, alpha * 255], i);
+  }
+  c.putImageData(image, 0, 0);
+  return (halos[frame] = { canvas: c.canvas, x: -foot - HALO, y: -h - HALO });
+}
+
+// 직원이 죽은 자리. 벽과 바닥에 터진 자국이 남고, 들려 있던 몸은 바닥으로 떨어진다.
+// dark(0~1) 는 방이 어두운 정도. 어두울수록 핏자국이 네온처럼 빛을 뿜는다
+export function stain(ctx, c, x, y, dark) {
   const step = Math.floor(c.age * 14);
   const at = x + c.x * DOT;
   const high = y + GROUND - c.lift * DOT;
   const side = c.id % 2 ? -1 : 1;
-  if (step >= 2) sprite(ctx, 'fx_blood', `wall${(c.id % 4) + 1}`, at, high - 22, { side });
-  if (step >= 3) sprite(ctx, 'fx_blood', step < 9 ? 'pool1' : `pool${2 + (c.id % 3)}`, at, y + GROUND + 12, { side });
-  if (step < 5) sprite(ctx, 'fx_blood', `burst${Math.min(4, step + 1)}`, at, high - 14, { side });
+  const pieces = [];
+  if (step >= 2) pieces.push([`wall${(c.id % 4) + 1}`, high - 22]);
+  if (step >= 3) pieces.push([step < 9 ? 'pool1' : `pool${2 + (c.id % 3)}`, y + GROUND + 12]);
+  if (step < 5) pieces.push([`burst${Math.min(4, step + 1)}`, high - 14]);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.16 + 0.84 * dark;
+  for (const [frame, foot] of pieces) {
+    const { canvas, x: left, y: top } = halo(frame);
+    ctx.save();
+    ctx.translate(Math.round(at), Math.round(foot));
+    ctx.scale(side, 1);
+    ctx.drawImage(canvas, left, top);
+    ctx.restore();
+  }
+  ctx.restore();
+  for (const [frame, foot] of pieces) sprite(ctx, 'fx_blood', frame, at, foot, { side });
 }
 
 export function corpse(ctx, c) {
@@ -143,8 +185,8 @@ export function repairSign(ctx, floor, remaining) {
   text(ctx, `${floor.index + 1}F 복구 중 ${Math.ceil(remaining)}초`, FLOOR.w / 2, 95, 16, '#d8d8d5', 'center');
 }
 
-// 발밑이 (0, 0). 체력, 붙잡힌 직원, 초토화한 괴물 표시
-export function badge(ctx, a, culpritFloor) {
+// 발밑이 (0, 0). 체력, 붙잡힌 직원, 층을 초토화한 범인(해골)
+export function badge(ctx, a, culprit, time) {
   if (a.type === 'human') {
     if (a.state === 'grabbed') text(ctx, '!', 0, -54, 16, '#ffe14d', 'center');
     return;
@@ -153,15 +195,23 @@ export function badge(ctx, a, culpritFloor) {
     rect(ctx, 'rgb(5 6 9 / .8)', -26, -150, 52, 4);
     rect(ctx, '#ff4d3d', -25, -149, (50 * a.hp) / a.maxHp, 2);
   }
-  if (culpritFloor) text(ctx, `▼ ${culpritFloor}F 초토화범`, 0, -136, 10, '#ffe14d', 'center');
+  if (culprit) {
+    ctx.scale(1 / DOT, 1 / DOT);
+    sprite(ctx, 'mark', time % 0.7 < 0.35 ? 'shut' : 'open', 0, (Math.sin(time * 5) * 2 - 153) * DOT);
+  }
+}
+
+// 조준점에서 멀수록 짙어지는 어둠. scale 은 좌표 1칸이 논리 픽셀의 몇 배인지
+export function vignette(ctx, width, x, y, danger, scale = 1) {
+  const g = ctx.createRadialGradient(x, y, (70 - danger * 20) * scale, x, y, width * (0.62 - danger * 0.12) * scale);
+  g.addColorStop(0, 'rgb(0 0 0 / 0)');
+  g.addColorStop(1, `rgb(0 0 4 / ${0.42 + danger * 0.2})`);
+  return g;
 }
 
 // 조준점 주변만 또렷하고 가장자리는 어둡다. 위기일수록 좁아지고, 심장 박동에 맞춰 붉게 조여 온다.
 export function scope(ctx, width, x, y, danger, beat) {
-  const g = ctx.createRadialGradient(x, y, 70 - danger * 20, x, y, width * (0.62 - danger * 0.12));
-  g.addColorStop(0, 'rgb(0 0 0 / 0)');
-  g.addColorStop(1, `rgb(0 0 4 / ${0.42 + danger * 0.2})`);
-  ctx.fillStyle = g;
+  ctx.fillStyle = vignette(ctx, width, x, y, danger);
   ctx.fillRect(0, 0, width, VIEW.h);
   const red = danger * (0.22 + beat * 0.3);
   if (red < 0.02) return;

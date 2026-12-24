@@ -15,7 +15,7 @@ const makeMonster = (game, floor, hp) =>
       return id;
     });
 
-test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 리타이어 화면이 뜬다', async (t) => {
+test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 GAME OVER 화면이 뜬다', async (t) => {
   const game = await openGame();
   t.after(game.close);
   const { page } = game;
@@ -38,9 +38,14 @@ test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 리타이어 화면�
   }
   await page.waitForFunction(() => __game.screen === 'result');
   assert.match(await page.textContent('#result-reason'), /사람을 3명/);
-  assert.equal(await page.isDisabled('#result-again'), true, '연사 클릭이 버튼을 누르지 않게 잠깐 잠긴다');
-  await page.click('#result-again');
-  assert.deepEqual(await game.state(() => [__game.screen, __game.state.params.level, __game.state.floors.length]), ['playing', 1, 3]);
+  assert.equal(await page.textContent('[data-screen=result] h2'), 'GAME OVER');
+  assert.deepEqual(await page.locator('[data-screen=result] button').allTextContents(), ['처음으로']);
+  assert.deepEqual(await page.locator('#result-stats dt').allTextContents(), ['버틴 시간', '쌓은 층', '괴물 처치']);
+  assert.equal(await page.isDisabled('#result-quit'), true, '연사 클릭이 버튼을 누르지 않게 잠깐 잠긴다');
+  await page.click('#result-quit');
+  assert.equal(await game.state(() => __game.screen), 'title');
+  await game.start();
+  assert.deepEqual(await game.state(() => [__game.state.params.level, __game.state.floors.length, __game.state.kills]), [1, 3, 0], '처음부터 다시 시작한다');
   assert.deepEqual(game.errors, []);
 });
 
@@ -130,4 +135,37 @@ test('시작 버튼 더블클릭이나 화면 밖 검은 띠 클릭은 발사되
   assert.equal(await game.state(() => __game.state.shots), 0);
   await game.page.mouse.click(640, 500);
   assert.equal(await game.state(() => __game.state.shots), 1);
+});
+
+test('정전이 되면 핏자국만 빛나고, 층을 초토화한 괴물에게 표식이 붙는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await game.start();
+  const id = await makeMonster(game, 1, 30);
+  await page.evaluate((monster) => {
+    const s = __game.state;
+    s.actors = s.actors.filter((a) => a.floor !== 1 || a.id === monster);
+    const m = s.actors.find((a) => a.id === monster);
+    Object.assign(m, { x: 160, state: 'stunned', stateTime: 0, timer: 99 });
+    s.corpses.push({ id: 1, look: 0, floor: 1, x: 420, lane: 0, dir: 1, lift: 0, age: 5 });
+    __game.director.brightness = () => 0.03;
+  }, id);
+  await page.waitForTimeout(300);
+  // 핏자국이 있는 벽과 그 옆의 빈 벽에서 가장 밝은 화소
+  const brightest = (x) => page.evaluate((at) => {
+    const scale = innerHeight / 360;
+    const left = innerWidth / 2 + (at - 270) * scale;
+    const { data } = document.getElementById('stage').getContext('2d').getImageData(left - 60, innerHeight * 0.3, 120, innerHeight * 0.3);
+    let best = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] + data[i + 2] > best[1] + best[2]) best = [...data.slice(i, i + 3)];
+    return best;
+  }, x);
+  const [, green, blue] = await brightest(420);
+  assert.ok(green > 180 && blue > 200, `핏자국이 어둠 속에서 빛난다: ${green}, ${blue}`);
+
+  assert.equal(await page.locator('#hud-floors .culprit').count(), 0);
+  await page.evaluate((monster) => Object.assign(__game.state.floors[1], { devastated: true, culprit: monster }), id);
+  await page.waitForFunction(() => document.querySelector('#hud-floors .culprit')?.textContent.includes('2F'));
+  assert.deepEqual(game.errors, []);
 });

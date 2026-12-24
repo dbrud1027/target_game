@@ -7,6 +7,7 @@ const W = 960; // 일러스트의 폭. 화면이 더 넓으면 양옆을 어둠 
 const H = VIEW.h * DOT;
 const LOGO_Y = 6;
 const BUTTON_Y = 456;
+const GEAR_EDGE = 9; // 톱니바퀴는 작으므로 그림보다 이만큼 넓게 눌린다
 const HOLE_EDGE = { x: 28, y: 20 }; // 총알 자국이 버튼 밖으로 나가지 않게 두는 여백
 const FADE = 190; // 넓은 화면에서 양옆이 완전히 어두워지기까지의 폭
 const LIGHTS_OUT = 0.46; // 쏜 뒤 사무실 불이 나가는 때(초)
@@ -33,14 +34,15 @@ export class Title {
     const dots = (n) => `calc(var(--u) * ${n / DOT})`;
     for (const [name, element] of Object.entries(buttons)) {
       const { x, y, w, h } = this.spot(name, wide);
-      Object.assign(element.style, { left: dots(x), top: dots(y), width: dots(w), height: dots(h) });
+      const edge = name === 'option' ? GEAR_EDGE : 0;
+      Object.assign(element.style, { left: dots(x - edge), top: dots(y - edge), width: dots(w + edge * 2), height: dots(h + edge * 2) });
     }
   }
 
-  // 버튼의 자리(도트). START 는 통로 한가운데, OPTION 은 오른쪽 아래 구석
+  // 버튼의 자리(도트). START 는 통로 한가운데, 옵션(톱니바퀴)은 오른쪽 아래 구석
   spot(name, wide) {
     const { w, h } = SHEETS[name];
-    if (name === 'option') return { x: wide - w - 12, y: H - h - 10, w, h };
+    if (name === 'option') return { x: wide - w - 14, y: H - h - 14, w, h };
     return { x: Math.round((wide - W) / 2) + Math.round((W - w) / 2), y: BUTTON_Y, w, h };
   }
 

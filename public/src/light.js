@@ -156,10 +156,30 @@ export function litRoom(floor, id, value, time) {
 }
 
 let work; // 사람과 괴물에 빛을 입히는 임시 그림판
-// draw(ctx) 가 그리는 사람과 괴물에 방의 빛을 입혀 target 의 (x, y) 에 놓는다
+const workspace = () => (work ??= { people: layer(W, H), shape: layer(W, H) });
+
+// draw(ctx) 가 그리는 것의 윤곽을 따라 뒤에서 새어 나오는 빛. power(0~1) 는 세기
+export function aura(target, x, y, color, power, draw) {
+  const { people, shape } = workspace();
+  clear(shape);
+  draw(shape);
+  shape.globalCompositeOperation = 'source-in';
+  shape.fillStyle = color;
+  shape.fillRect(0, 0, W, H);
+  for (const [far, alpha] of [[5, 0.3], [2, 0.95]]) {
+    clear(people);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+      people.drawImage(shape.canvas, Math.round(dx * far), Math.round(dy * far));
+    }
+    target.globalAlpha = alpha * power;
+    target.drawImage(people.canvas, x, y);
+  }
+  target.globalAlpha = 1;
+}
+
+// draw(ctx) 가 그리는 사람과 괴물에 방의 빛을 입혀 target 의 (x, y) 에 놓는다. 그린 것의 윤곽을 돌려준다
 export function drawLit(target, x, y, { light }, draw) {
-  work ??= { people: layer(W, H), shape: layer(W, H) };
-  const { people, shape } = work;
+  const { people, shape } = workspace();
   clear(people);
   draw(people);
   clear(shape);
@@ -180,6 +200,7 @@ export function drawLit(target, x, y, { light }, draw) {
   target.globalAlpha = 0.45;
   target.drawImage(people.canvas, x, y);
   target.globalAlpha = 1;
+  return shape.canvas;
 }
 
 // 전등 아래 떠다니는 먼지

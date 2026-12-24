@@ -114,6 +114,8 @@ HUE = {}
 for room, tones in HUES.items():
     HUE[room] = range(len(PALETTE), len(PALETTE) + 5)
     PALETTE += tones.split()
+BLOOD = len(PALETTE)  # 피에만 쓰는 색. 다른 그림에는 쓰이지 않게 맨 뒤에 둔다
+PALETTE.append('00e5ff')
 COLORS = np.array([[int(c[i : i + 2], 16) for i in (0, 2, 4)] for c in PALETTE], np.float32)
 
 

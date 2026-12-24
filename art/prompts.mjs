@@ -229,6 +229,36 @@ ${STYLE}
 Each big pixel is exactly 10 real pixels wide.
 ${FLAT}`,
   },
+  ui_icons: {
+    size: '1536x1536', refs: ['raw:ui_keys', 'raw:reticle'],
+    prompt: `Create a sprite sheet of two tiny pixel art icons for a dark horror game, each in two states. Exactly 2 rows and 2 columns, each icon perfectly centred in its cell with wide clear gaps.
+Row 1, SETTINGS GEAR: one simple bold cogwheel seen flat from the front, about 26 big pixels across, eight chunky square teeth, a round empty hole in the middle through which the background is visible. Left: dim, one flat pale grey (#9aa0aa) with a slightly darker lower edge. Right: exactly the same gear, same size, rotated by half a tooth, lit in bright near-white (#f2efe8) with a thin cold blue (#4a9cf0) lower edge.
+Row 2, KILLER MARK: one small menacing skull seen from the front, about 24 big pixels across and 24 tall, warm yellow (#ffe14d) with pure black eye sockets and nose, a crack across the forehead, and a 2 big pixel pure black edge around the whole icon so that it stays readable on any background. Left: jaw closed. Right: exactly the same skull, same size, with the jaw dropped open.
+Simple, bold, instantly readable at very small size.
+${STYLE.replace('Lineless: absolutely no outlines or contour strokes; shapes', 'Shapes')}
+Each big pixel is exactly 16 real pixels wide.
+${FLAT}`,
+  },
+  story: {
+    size: '3840x2160', refs: ['raw:title', 'raw:room_office', 'raw:city'],
+    prompt: `Create the opening story illustration of a quiet pixel art horror game: a sniper's position across the street from a haunted office tower at night. 16:9, one finished scene, seen perfectly flat from the side.
+LEFT 45% of the picture: the flat concrete rooftop of a lower neighbouring building, its walking surface a straight horizontal line at 78% of the picture height, a low parapet at its right end, a small open metal rifle case lying on the floor near the left edge, a stair hut far left. The rooftop is EMPTY: nobody is there, and the area above it is only calm dark night sky, because a character is added later.
+RIGHT 42% of the picture: the office tower on the other side of a deep dark street gap, so tall that it continues beyond the top and the bottom edge. Its front is open like a doll's house, showing six stacked storeys of small rooms, each glowing in its own colour: blue office, violet meeting room, warm yellow pantry, green server room, pink lounge, orange archive. In most rooms stand tiny black silhouettes of office workers at desks. In ONE room in the middle a huge pitch-black hunched monster silhouette with one round white eye fills the room up to the ceiling, and the tiny workers there are running away.
+Behind: a sleeping city in grey steps and a large pale moon behind thin clouds, a radio mast with a tiny red light.
+Colour: greys down to true black with strong contrast, only the rooms are colourful. Lonely, tense, melancholic. No blood, no cyan.
+${STYLE}
+The whole picture must read as a grid of 480 x 270 big pixels, each exactly 8 real pixels wide.`,
+  },
+  sniper: {
+    size: '2048x1280', refs: ['raw:staff_man_vline', 'raw:title'],
+    prompt: `Create ONE character sprite for a quiet pixel art horror game: a professional sniper hired by a company, in pure side profile facing RIGHT, down on one knee, aiming a long black precision rifle with a big telescopic scope and a slim silencer. The rifle points exactly horizontally to the right, the front hand supports the barrel, the elbow rests on the raised knee, the head is bent to the scope.
+Realistic slim adult proportions, about 88 big pixels tall while kneeling; from the back foot to the muzzle about 150 big pixels wide. Long dark coat whose hem hangs behind onto the ground, black gloves, black boots, collar turned up. Short black hair with a fringe. The face is completely EMPTY and featureless, smooth pale skin (#ecdcd6) with no eyes, no nose, no mouth, a slim pointed chin, exactly like the office workers of the reference.
+Almost monochrome: coat #1c1f26 with one slightly lighter tone (#3b4250) on the upper edges where cold moonlight falls from the upper left, rifle #0c0d11 with thin #767d8a highlights so that it is clearly readable against a dark sky.
+Only this one character, once, centred. No ground, no shadow.
+${STYLE}
+Each big pixel is exactly 10 real pixels wide.
+${FLAT}`,
+  },
   roof: {
     size: '3264x1088', refs: ['raw:shutter', 'raw:room_office'],
     prompt: `Create the flat ROOFTOP of a tall office tower for a side-view game, seen perfectly flat from the side at night, as one wide strip.

@@ -31,14 +31,16 @@ test('START 를 누르면 누른 자리에 총알 자국이 남고, 1초쯤 뒤 
     await page.waitForFunction(() => __game.screen === 'guide');
     const took = Date.now() - began;
     assert.ok(took > 700 && took < 2500, `넘어가는 데 ${took}ms`);
-    await page.click('#guide-back');
+    await page.click('#guide-start');
+    await page.keyboard.press('Escape');
+    await page.click('#pause-quit');
     assert.equal(await game.state(() => __game.title.shot), null, '타이틀로 돌아오면 새 버튼');
   }
   assert.deepEqual(marks, [[111, 27], [80, 27]], '누른 자리, 키보드면 한가운데');
   assert.deepEqual(game.errors, []);
 });
 
-test('게임 방법: 세 장을 버튼과 방향키로 넘기고, 장마다 움직이는 게임 장면이 나온다', async (t) => {
+test('게임 방법: 네 장을 버튼과 방향키로 넘기고, 장마다 같은 크기의 움직이는 장면이 나온다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);
   const { page } = game;
@@ -50,20 +52,25 @@ test('게임 방법: 세 장을 버튼과 방향키로 넘기고, 장마다 움�
       const bytes = new Uint8Array(await (await fetch(document.getElementById('guide-image').src)).arrayBuffer());
       let frames = 0; // 한 장마다 붙는 표시(21 F9 04)를 센다
       for (let i = 0; i < bytes.length - 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) frames++;
-      return { title: document.getElementById('guide-title').textContent, gif: String.fromCharCode(...bytes.slice(0, 3)), frames };
+      const { width, height } = document.getElementById('guide-image').getBoundingClientRect();
+      return { title: document.getElementById('guide-title').textContent, size: `${width}x${height}`, gif: String.fromCharCode(...bytes.slice(0, 3)), frames };
     });
   };
   const pages = [await read()];
   assert.ok(await page.isDisabled('#guide-prev'));
   await page.click('#guide-next');
   pages.push(await read());
-  await page.keyboard.press('ArrowRight');
-  pages.push(await read());
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('ArrowRight');
+    pages.push(await read());
+  }
   assert.ok(await page.isDisabled('#guide-next'));
-  assert.deepEqual(pages.map((p) => p.title), ['직원의 변이', '층 이동', '발사']);
+  assert.deepEqual(pages.map((p) => p.title), ['당신의 임무', '층 이동', '직원의 변이', '발사']);
+  assert.ok(pages.every((p) => p.size === pages[0].size), JSON.stringify(pages));
+  assert.deepEqual(await page.locator('[data-screen=guide] .buttons button').allTextContents(), ['근무 시작']);
   assert.ok(pages.every((p) => p.gif === 'GIF' && p.frames > 60), JSON.stringify(pages));
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.textContent('#guide-count'), '2 / 3');
+  assert.equal(await page.textContent('#guide-count'), '3 / 4');
   await page.waitForTimeout(300);
   assert.equal(await game.state(() => __game.state.actors.some((a) => a.infection)), false, '설명을 읽는 동안에는 아무도 변하지 않는다');
   await page.click('#guide-start');
@@ -101,6 +108,8 @@ test('옵션: 타이틀과 일시정지에서 열리고, 바꾼 값은 바로 �
   await page.waitForFunction(() => globalThis.__game);
   await game.start();
   await page.keyboard.press('Escape');
+  const tops = await page.evaluate(() => ['resume', 'pause-options', 'pause-quit'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  assert.ok(tops[1] > tops[0] && tops[2] - tops[1] > (tops[1] - tops[0]) * 1.2, `처음으로는 다른 두 버튼보다 떨어져 있다: ${tops}`);
   await page.click('#pause-options');
   assert.deepEqual(await values(), [1.5, '65%', '꺼짐', '꺼짐']);
   await page.click('#opt-reset');

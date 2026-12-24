@@ -2,6 +2,37 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 22:22 · 스토리 페이지, 형광 시안 핏자국과 어둠 속 발광, 큰 시계, 범인 해골 표식, 메뉴 정리, 복구 시간 절반
+
+- 기획자 요청. 난이도 변화(봇 100판, 리타이어 레벨 중앙값): 초보 2→3, 보통 4→6, 숙련 7→14. 셔터 시간 12~40초를 6~20초로 줄인 영향. 버티는 시간(1~5분)은 그대로
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/pixelize.py`
+  - 수정: `art/prompts.mjs`
+  - 추가: `art/story.py`
+  - 수정: `public/gallery.html`
+  - 수정: `public/guide/floors.gif`
+  - 추가: `public/guide/story.gif`
+  - 수정: `public/guide/transform.gif`
+  - 수정: `public/index.html`
+  - 수정: `public/sprites/fx_blood.png`
+  - 추가: `public/sprites/mark.png`
+  - 수정: `public/sprites/option.png`
+  - 수정: `public/src/config.js`
+  - 수정: `public/src/guide.js`
+  - 수정: `public/src/light.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/render.js`
+  - 수정: `public/src/sheets.js`
+  - 수정: `public/src/skin.js`
+  - 수정: `public/src/title.js`
+  - 수정: `public/style.css`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/menu.test.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+
 ## 2026-12-24 21:52 · 게임 방법 화면(직원의 변이, 층 이동, 발사를 GIF 와 함께 한 장씩), 타이틀 OPTION 창(마우스 감도, 음량, 소리, 전체화면), 조준점 그림, 더 큰 발사 흔들림과 타격 고리, 한글 픽셀 폰트 적용
 
 - 기획자 요청. 마우스 감도를 위해 게임 중에는 마우스를 화면에 붙잡아 두고, 글꼴은 공개 저장소에 넣을 수 있는 갈무리(OFL)를 씀. 게임 규칙과 난이도는 그대로(재현성 14판 모두 기준값과 같음)

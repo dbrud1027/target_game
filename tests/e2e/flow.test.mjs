@@ -31,7 +31,7 @@ test('항상 레벨 1에서 시작하고, 버티면 화면이 끊기지 않고 �
   assert.deepEqual(game.errors, []);
 });
 
-test('직원이 모두 죽으면 리타이어하고, 도달한 레벨이 최고 기록으로 남는다', async (t) => {
+test('직원이 모두 죽으면 GAME OVER 가 되고, 도달한 레벨이 최고 기록으로 남는다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);
   await game.start();
@@ -59,6 +59,8 @@ test('시작하면 전체화면이 되고, 멈추면 시간이 흐르지 않는�
   const before = await game.state(() => __game.state.time);
   await page.waitForTimeout(400);
   assert.equal(await game.state(() => __game.state.time), before);
+  const clock = await page.locator('#hud-time').boundingBox();
+  assert.ok(clock.x + clock.width > 1900 && clock.y < 20 && clock.height > 80, '남은 시간은 오른쪽 위에 크게 보인다');
   await page.click('#resume');
   await page.waitForFunction((time) => __game.state.time > time, before);
 });
