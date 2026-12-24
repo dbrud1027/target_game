@@ -30,7 +30,7 @@ test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 GAME OVER 화면이 �
   await page.waitForFunction(() => document.getElementById('hud-kills').textContent === '1');
   await page.waitForFunction(() => __game.state.actors.every((a) => a.state !== 'flee'));
 
-  // 레벨 1은 층마다 두 명뿐이라, 세 번 쏠 수 있게 다른 층의 직원까지 한 층에 모은다
+  // 레벨 1은 층마다 세 명뿐이라, 세 번 쏠 수 있게 다른 층의 직원까지 한 층에 모은다
   await game.state(() => __game.state.actors.forEach((a, i) => Object.assign(a, { floor: 1, x: 110 + i * 70 })));
   for (let i = 1; i <= 3; i++) {
     assert.equal(await game.state(() => __game.screen), 'playing');

@@ -23,6 +23,7 @@ export function createGame({ level = 1, seed = 1, tune = levelParams } = {}) {
     kills: 0,
     shutterKills: 0,
     mistakes: 0, // 이번 레벨의 오사
+    rush: 1, // 괴물 걸음의 배율. 레벨 1에서 멀쩡한 직원이 한 명만 남으면 빨라진다
     over: null, // 리타이어 이유: { reason: 'mistakes' | 'wiped' }
     events: [], // 화면 연출용. 그리는 쪽이 읽고 비운다
   };
@@ -112,6 +113,7 @@ export function step(s, dt = TICK) {
     s.totalTime += dt;
     updateInfections(s, dt);
   }
+  s.rush = s.actors.filter(isHealthy).length === 1 ? s.params.lastRush : 1;
   for (const a of [...s.actors]) {
     if (!s.actors.includes(a)) continue; // 이번 틱에 앞서 죽은 경우
     a.clock += dt;
@@ -370,10 +372,10 @@ function updateMonster(s, m, dt) {
       m.timer -= dt;
       if (walkTo(m, m.goal, s.params.monsterSpeed * 0.5, dt)) m.goal = randomRoomX(s);
       if (healthyOn(s, m.floor).length > 0) m.state = 'hunt';
-      else if (m.timer <= 0) travel(s, m);
+      else if (m.timer <= 0 || (s.rush > 1 && reachableFloors(s, m).some((f) => healthyOn(s, f).length > 0))) travel(s, m); // 마지막 한 명에게는 머뭇거리지 않고 간다
       break;
     case 'toStairs':
-      if (walkTo(m, FLOOR.stairX, s.params.monsterSpeed, dt)) {
+      if (walkTo(m, FLOOR.stairX, s.params.monsterSpeed * s.rush, dt)) {
         if (isOpen(s, m.dest)) {
           m.climb = { from: m.floor, to: m.dest, p: 0 };
           m.state = 'climb';
@@ -440,7 +442,7 @@ function hunt(s, m, dt) {
     emit(s, 'grab', { floor: m.floor, x: nearest.x, y: footY(nearest) });
     return;
   }
-  walkTo(m, nearest.x, s.params.monsterSpeed, dt);
+  walkTo(m, nearest.x, s.params.monsterSpeed * s.rush, dt);
 }
 
 function attack(s, m, dt) {
@@ -509,7 +511,7 @@ function climb(s, m, dt) {
   const c = m.climb;
   // 아직 반을 넘지 않았는데 목적지 셔터가 내려오면 되돌아간다.
   if (c.p < 0.5 && !isOpen(s, c.to)) m.climb = { from: c.to, to: c.from, p: 1 - c.p };
-  m.climb.p += dt / MONSTER.climbTime;
+  m.climb.p += (dt * s.rush) / MONSTER.climbTime;
   m.floor = m.climb.p < 0.5 ? m.climb.from : m.climb.to;
   if (m.climb.p >= 1) {
     m.climb = null;

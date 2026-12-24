@@ -11,7 +11,7 @@ export const FLOOR = { w: 540, h: 180, base: 14, stairX: 24, roomLeft: 60, roomR
 export const RULES = {
   startFloors: 3,
   floorsPerLevel: 1,
-  staffFirst: [2, 2], // 레벨 1의 층마다 직원 수. 적어서, 아무 조작도 하지 않으면 시간이 끝나기 전에 전멸한다
+  staffFirst: [3, 3], // 레벨 1의 층마다 직원 수. 적어서, 아무 조작도 하지 않으면 시간이 끝나기 전에 전멸한다
   staff: [5, 8], // 레벨 2부터 층마다 직원 수
   mistakesToLose: 3, // 레벨이 오르면 0으로 돌아간다
   monsterRange: 1, // 변한 층에서 위아래로 몇 층까지 오갈 수 있는지
@@ -50,6 +50,7 @@ export const MONSTER = {
   knockback: 4,
   lingerTime: [2.5, 4.5], // 초토화한 층에 머무는 시간. 셔터로 여럿을 잡을 틈
   climbTime: 1.1,
+  lastRush: 1.5, // 레벨 1에서 멀쩡한 직원이 한 명만 남으면 괴물이 이만큼 빨라져 몰려온다. 방치하면 시간 안에 반드시 전멸하게 한다
   leaveChance: 0.25, // 죽인 뒤 직원이 남아 있어도 다른 층으로 떠날 확률
 };
 
@@ -79,6 +80,7 @@ export function levelParams(level) {
     rush: [1.25, 0.65], // 레벨 시작과 끝의 감염 간격 배율. 끝날수록 몰아친다
     symptomTime: [lerp(4.6, 0.7, heat), lerp(6.2, 1.5, heat)], // 레벨이 오를수록 증상에서 괴물화까지가 짧아진다
     monsterSpeed: lerp(60, 150, heat),
+    lastRush: level === 1 ? MONSTER.lastRush : 1,
     attackTime: lerp(2.1, 0.7, heat), // 붙잡아 들어 올리고 죽이기까지. 이 사이에 처치하면 직원을 구한다
     restTime: [lerp(1.1, 0.15, heat), lerp(2.1, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
     hp: [level >= 3 ? toughness - 1 : toughness, level >= 3 ? toughness + 1 : toughness],

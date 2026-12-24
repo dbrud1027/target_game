@@ -25,9 +25,9 @@ test('버티는 시간은 40초에서 시작해 레벨마다 20초씩 늘고 5�
   assert.deepEqual([2, 3, 13, 14, 30].map((level) => levelParams(level).duration), [60, 80, 280, 300, 300]);
 });
 
-test('층마다 직원은 레벨 1에서 2명, 그 뒤로는 5~8명이고, 5명과 8명이 모두 실제로 나온다', () => {
+test('층마다 직원은 레벨 1에서 3명, 그 뒤로는 5~8명이고, 5명과 8명이 모두 실제로 나온다', () => {
   const first = createGame({ level: 1 });
-  for (const f of first.floors) assert.equal(humansOn(first, f.index).length, 2);
+  for (const f of first.floors) assert.equal(humansOn(first, f.index).length, 3);
   const seen = new Set();
   for (let seed = 1; seed <= 40; seed++) {
     const s = createGame({ level: 5, seed });
@@ -42,6 +42,20 @@ test('레벨 1에서 아무 조작도 하지 않으면 시간이 끝나기 전�
     assert.equal(state.over?.reason, 'wiped', `시드 ${seed}`);
     assert.equal(state.params.level, 1);
   }
+});
+
+test('레벨 1에서 멀쩡한 직원이 한 명만 남으면 괴물이 배회를 멈추고 더 빠르게 몰려온다', () => {
+  // 옆 층에 남은 직원 수에 따라, 배회하던 괴물이 5초 안에 그 층에 닿는지
+  const arrives = (level, left) => {
+    const s = quietGame(level);
+    for (const f of s.floors) keepOnly(s, f.index, [0, 1, left][f.index] ?? 0);
+    const m = turn(s, humansOn(s, 1)[0]);
+    Object.assign(m, { state: 'wander', timer: 99, x: 300, goal: 300 });
+    return [until(s, () => m.floor === 2, 5), s.rush];
+  };
+  assert.deepEqual(arrives(1, 1), [true, MONSTER.lastRush]);
+  assert.deepEqual(arrives(1, 2), [false, 1]);
+  assert.deepEqual(arrives(2, 1), [false, 1], '레벨 2부터는 서두르지 않는다');
 });
 
 test('의자가 있는 방에서는 의자부터 채워 앉아서 일하고, 앉은 모습 그대로 맞는다', () => {
