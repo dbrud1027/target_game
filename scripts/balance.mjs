@@ -15,7 +15,7 @@ const FULL_RUN = 0;
 function measure({ level, bot, runs }) {
   const skill = BOTS[bot];
   const reached = [];
-  const tally = { cleared: 0, wiped: 0, mistakes: 0 };
+  const tally = { cleared: 0, wiped: 0, mistakes: 0, shots: 0, time: 0 };
   for (let seed = 1; seed <= runs; seed++) {
     if (level === FULL_RUN) {
       const { state } = play({ seed, skill, lastLevel: 30 });
@@ -24,6 +24,8 @@ function measure({ level, bot, runs }) {
     }
     const { state } = play({ level, lastLevel: level, seed, skill });
     tally[state.over?.reason ?? 'cleared']++;
+    tally.shots += state.shots;
+    tally.time += state.totalTime;
   }
   return { level, bot, reached: reached.sort((a, b) => a - b), ...tally };
 }
@@ -60,12 +62,12 @@ if (!isMainThread) {
     const at = (q) => reached[Math.min(runs - 1, Math.floor(runs * q))];
     console.log(`  ${bot}\t보통 ${at(0.5)}  (하위 10% ${at(0.1)}, 상위 10% ${at(0.9)}, 최고 ${reached.at(-1)})`);
   }
-  console.log(`레벨별 버텨 낸 비율  [전멸/오사]`);
+  console.log(`레벨별 버텨 낸 비율  [전멸/오사]  분당 발사 수`);
   for (const level of LEVELS) {
     const p = levelParams(level);
     const cells = names.map((bot) => {
       const r = find(level, bot);
-      return `${bot} ${pct(r.cleared)} [${pct(r.wiped)}/${pct(r.mistakes)}]`.padEnd(24);
+      return `${bot} ${pct(r.cleared)} [${pct(r.wiped)}/${pct(r.mistakes)}] ${Math.round((r.shots / r.time) * 60)}발`.padEnd(30);
     });
     console.log(`  Lv${level} ${p.floors}층 ${p.duration}s`.padEnd(18), cells.join(''));
   }

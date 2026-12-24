@@ -63,8 +63,8 @@ export function levelParams(level) {
   const heat = 1 - 1 / (1 + (level - 1) * 0.16);
   // 버티는 시간은 레벨 9(5분)에서 멈추는데 직원은 계속 늘어나므로, 그 뒤로는 감염을 더 빠르게 해 난이도를 이어 간다.
   const squeeze = 1 + Math.max(0, level - 9) * 0.14;
-  const interval = lerp(5.4, 1.4, heat) / squeeze; // 감염 간격. 레벨 1: 5.4초, 5: 3.8초, 9: 3.2초, 15: 1.4초
-  const toughness = 3 + Math.min(6, Math.floor((level - 1) / 2)); // 레벨 1: 3 (머리 1발·몸통 3발), 최대 9
+  const interval = lerp(4.6, 1.2, heat) / squeeze; // 감염 간격. 레벨 1: 4.6초, 5: 3.3초, 9: 2.7초, 15: 1.2초
+  const toughness = 4 + Math.min(9, Math.floor((level - 1) * 0.7)); // 레벨 1: 4 (머리 2발·몸통 4발), 최대 13
   return {
     level,
     floors: RULES.startFloors + (level - 1) * RULES.floorsPerLevel,
@@ -73,9 +73,9 @@ export function levelParams(level) {
     infectEvery: [interval * 0.7, interval * 1.3],
     rush: [1.25, 0.65], // 레벨 시작과 끝의 감염 간격 배율. 끝날수록 몰아친다
     symptomTime: [lerp(4.6, 0.7, heat), lerp(6.2, 1.5, heat)], // 레벨이 오를수록 증상에서 괴물화까지가 짧아진다
-    monsterSpeed: lerp(76, 150, heat),
-    attackTime: lerp(0.8, 0.35, heat), // 붙잡고 죽이기까지. 이 사이에 처치하면 직원을 구한다
-    restTime: [lerp(0.5, 0.15, heat), lerp(1.0, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
+    monsterSpeed: lerp(60, 150, heat),
+    attackTime: lerp(1.4, 0.4, heat), // 붙잡고 죽이기까지. 이 사이에 처치하면 직원을 구한다
+    restTime: [lerp(1.1, 0.15, heat), lerp(2.1, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
     hp: [level >= 3 ? toughness - 1 : toughness, level >= 3 ? toughness + 1 : toughness],
     shutterTime: lerp(12, 40, heat), // 셔터가 닫힌 채 복구하는 시간
     skillCharge: lerp(3.6, 2.0, heat), // 폭주를 모으는 시간
