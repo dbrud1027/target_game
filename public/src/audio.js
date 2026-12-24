@@ -111,6 +111,17 @@ export class Sound {
     this.tone('square', 190, 40, 0.12, 0.35);
   }
 
+  // 타이틀의 START 버튼을 쏘는 큰 총성. 플라스틱이 깨지고, 메아리가 돌고, 사무실 차단기가 내려간다
+  bang() {
+    this.noise('lowpass', 9000, 160, 0.5, 1.3);
+    this.tone('square', 210, 32, 0.22, 0.55);
+    this.tone('sine', 120, 26, 0.5, 0.9);
+    this.noise('highpass', 5200, 2600, 0.1, 0.5, 0.03);
+    this.noise('lowpass', 1500, 120, 0.7, 0.3, 0.2);
+    this.tone('square', 74, 30, 0.12, 0.5, 0.46);
+    this.tone('sine', 58, 30, 0.2, 0.4, 0.68);
+  }
+
   hit(head) {
     this.noise('bandpass', head ? 2400 : 700, head ? 900 : 250, 0.09, head ? 0.9 : 0.5);
     if (head) this.tone('triangle', 1500, 420, 0.12, 0.35);

@@ -46,7 +46,6 @@ body.playing #stage { cursor: none; }
 
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(3 4 8 / .74); }
 #screen section { width: calc(var(--u) * 260); max-width: 94vw; text-align: center; }
-h1 { font-size: calc(var(--u) * 28); line-height: 1.2; margin-bottom: calc(var(--u) * 6); }
 h2 { font-size: calc(var(--u) * 20); line-height: 1.2; margin-bottom: calc(var(--u) * 5); }
 button { font: inherit; color: inherit; background: #1b2030; border: calc(var(--u) * 1) solid #48506a; padding: calc(var(--u) * 4) calc(var(--u) * 12); cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: #ffd866; outline: none; }
@@ -54,8 +53,18 @@ button:disabled { opacity: .3; cursor: default; }
 button.primary { background: #c7352b; border-color: #c7352b; font-size: calc(var(--u) * 9); font-weight: 700; }
 .record { min-height: 1.5em; margin: calc(var(--u) * 7) 0; color: #ffd866; }
 .reached { font-size: calc(var(--u) * 14); font-weight: 700; }
-.keys { display: flex; justify-content: center; gap: calc(var(--u) * 9); margin-top: calc(var(--u) * 12); padding: 0; list-style: none; color: #a3a7b3; font-size: calc(var(--u) * 6); }
-.keys b { color: #e8e6df; }
+
+/* 타이틀: 그림은 캔버스가 그리고, 여기서는 투명한 버튼과 안내 글자만 얹는다 */
+#screen.clear { background: none; }
+#screen section[data-screen="title"] { position: absolute; inset: var(--top, 0) 0; width: auto; max-width: none; }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#start { position: absolute; left: 50%; transform: translateX(-50%); padding: 0; background: none; border: 0; cursor: crosshair; }
+#start:disabled { top: 45%; opacity: 1; cursor: default; }
+[data-screen="title"] :is(.keys, .record) { position: absolute; bottom: calc(var(--u) * 5); margin: 0; min-height: 0; color: #b5b9be; font-size: calc(var(--u) * 6); line-height: 1.5; text-shadow: 0 0 calc(var(--u) * 2) #000, 0 0 calc(var(--u) * 2) #000; }
+#screen.shot :is(.keys, .record) { opacity: 0; transition: opacity .1s .4s; } /* 불이 나갈 때 함께 꺼진다 */
+.keys { left: calc(var(--u) * 8); display: flex; gap: calc(var(--u) * 7); padding: 0; list-style: none; }
+.keys b { color: #f2efe8; }
+[data-screen="title"] .record { right: calc(var(--u) * 8); }
 #result-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: calc(var(--u) * 8) 0; }
 #result-stats dt { color: #a3a7b3; font-size: calc(var(--u) * 6); }
 #result-stats dd { margin: 0; font-size: calc(var(--u) * 12); font-weight: 700; }

@@ -146,7 +146,7 @@ Colour: greys and black with a slight cold blue tint; the moon is pale grey-blue
 ${STYLE}
 The whole picture must read as a grid of 640 x 360 big pixels, each 6 real pixels wide.`,
   },
-  title_1: {
+  title: {
     size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
     prompt: `${TITLE_SCENE}
 Composition: seen from the back of the office, straight and symmetrical. Rows of seated workers from behind fill the lower half in perspective, their monitors glowing. The far wall is one huge floor-to-ceiling window onto a sleeping city. The exhausted worker stands alone in the centre aisle right in front of the glass, small, seen from behind; the monster reflection fills the middle of the window above and around them.
@@ -154,42 +154,10 @@ Keep the upper quarter of the picture calm and dark (plain ceiling and night sky
 ${TITLE_STYLE}
 ${TITLE_GRID}`,
   },
-  title_2: {
-    size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
-    prompt: `${TITLE_SCENE}
-Composition: seen from the side at eye level. The long window wall takes the right half of the picture, in slight perspective. The exhausted worker sits slumped at the last desk beside the glass on the right, head in one hand, large in the foreground, in profile facing the window. Their monstrous reflection looms in the glass directly in front of them, leaning down towards them, face to face. Rows of the other workers and their monitors recede into the dark on the left.
-Keep the left upper half calm and dark (plain ceiling with a few dead lamps) so that a logo can be placed there.
-${TITLE_STYLE}
-${TITLE_GRID}`,
-  },
-  title_3: {
-    size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
-    prompt: `${TITLE_SCENE}
-Composition: seen from OUTSIDE the building at night, as a distant sniper would see it, looking straight at one storey through a wide row of tall window panes; dark concrete facade above and below, light rain in front. Behind the glass the rows of workers and glowing monitors fill the office from left to right. The exhausted worker stands at the glass in the right third, forehead leaning on the pane, one palm on it. The window panes beside and above them carry the huge black monster silhouette, as if their own shadow and reflection had grown over the whole glass.
-Keep the dark facade in the upper third plain so that a logo can be placed there.
-${TITLE_STYLE}
-${TITLE_GRID}`,
-  },
-  logo_1: {
+  logo: {
     size: '3840x1280', refs: ['raw:room_office'],
     prompt: `${LOGO}
 Idea: a dying fluorescent office sign. Tall, narrow, condensed letters built from straight pale-white tube lamps, evenly lit cold white with a faint pale-blue edge; the letter R is switched off and only dark grey glass; the last E hangs slightly tilted on one cable.
-${TITLE_STYLE}
-Each big pixel is exactly 8 real pixels wide.
-${FLAT}`,
-  },
-  logo_2: {
-    size: '3840x1280', refs: ['raw:m_office'],
-    prompt: `${LOGO}
-Idea: the monster hides in the word. Heavy, bold, blocky pale bone-white letters. The first O is a round office wall clock whose face is also a big staring monster eye: white, with a small icy-blue pupil and two thin clock hands near midnight. The lower part of the letters turns to near-black shadow with thin smoke-like tendrils and long claws reaching out of the V and the M.
-${TITLE_STYLE}
-Each big pixel is exactly 8 real pixels wide.
-${FLAT}`,
-  },
-  logo_3: {
-    size: '3840x1280', refs: ['raw:fx_blood'],
-    prompt: `${LOGO}
-Idea: beautiful cruelty. Wide, clean, elegant pale-white slab letters like a company nameplate, cut diagonally by three long claw marks through the middle, the cut pieces slightly shifted. One single flat splash of vivid neon blue blood (#00a8ff, one flat colour, no shading) hits the letters T and I and drips down in long thin lines.
 ${TITLE_STYLE}
 Each big pixel is exactly 8 real pixels wide.
 ${FLAT}`,
@@ -203,6 +171,18 @@ Row 2: a big computer keyboard key, near-black, pale letters; lit version presse
 Row 3: a plain steel elevator button plate with a thin white line around it; lit version has a white filled plate with black letters and claw scratches.
 ${TITLE_STYLE}
 Each big pixel is exactly 6 real pixels wide.
+${FLAT}`,
+  },
+  fx_bullet: {
+    size: '1536x1536', refs: ['raw:start_buttons', 'raw:room_office'],
+    prompt: `Create a sprite sheet of ONE rifle bullet hitting the near-black plastic computer key of the reference (row 2), seen perfectly flat from the front, for a quiet pixel art horror game. Exactly 2 rows and 2 columns, each picture centred in its cell with clear gaps. Draw only the damage itself, never the key, never letters.
+Top left: the instant of impact, a small sharp star-shaped flash, white core with pale cold-blue points.
+Top right: a moment later, the flash breaking apart into thin sparks and small angular chips of dark grey plastic flying outwards around a black hole.
+Bottom left: THE FINAL BULLET HOLE that stays: a clean round pure-black hole punched right through, surrounded by a jagged ring of broken plastic with pale grey and white chipped edges, and six to eight thin pale-grey hairline cracks of different lengths radiating outwards, some of them forking. It must be instantly readable as a bullet hole on a near-black surface.
+Bottom right: the same bullet hole with exactly the same shape and size, with a thin wisp of pale grey smoke curling up out of it.
+Greys, white and a little pale cold blue only. No red, no orange, no blood.
+${STYLE}
+Each hole with its cracks is about 46 big pixels wide. Each big pixel is exactly 12 real pixels wide.
 ${FLAT}`,
   },
   roof: {

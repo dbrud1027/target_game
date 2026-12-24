@@ -86,6 +86,7 @@ test('시작 버튼 더블클릭이나 화면 밖 검은 띠 클릭은 발사되
   const game = await openGame({ params: '&windowed=1', width: 1280, height: 1024 });
   t.after(game.close);
   await game.page.dblclick('#start');
+  await game.page.waitForFunction(() => __game.screen === 'playing');
   assert.deepEqual(await game.state(() => [__game.screen, __game.state.shots]), ['playing', 0]);
   await game.page.waitForTimeout(400);
   await game.page.mouse.click(640, 1020);

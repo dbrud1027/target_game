@@ -7,6 +7,8 @@ const names = [
   ...Object.keys(SHEETS),
   ...['staff', 'lamps', ...ROOMS.map((r) => `m_${r.id}`), ...rooms].map((name) => `${name}_glow`),
   ...rooms.map((name) => `${name}_light`),
+  'title_glow',
+  'title_eye',
 ];
 export const images = {};
 

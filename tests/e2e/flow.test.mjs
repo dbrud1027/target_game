@@ -9,6 +9,7 @@ test('항상 레벨 1에서 시작하고, 버티면 화면이 끊기지 않고 �
   // 주소로 레벨을 바꿔 시작할 수 없다(테스트용 debug 일 때만 가능)
   await page.goto(`${game.origin}/?level=7`);
   await page.click('#start');
+  await page.waitForSelector('#hud');
   assert.equal(await page.textContent('#hud-level'), '1');
   assert.equal(await page.locator('#hud-floors li').count(), 3);
 
@@ -44,6 +45,44 @@ test('직원이 모두 죽으면 리타이어하고, 도달한 레벨이 최고 
   assert.equal(await game.page.textContent('#result-best'), '최고 기록 갱신');
   await game.page.goto(game.origin);
   assert.equal(await game.page.textContent('#title-best'), '최고 기록: 레벨 1');
+});
+
+test('START 를 누르면 누른 자리에 총알 자국이 남고, 1초쯤 뒤 게임으로 넘어간다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  assert.equal(await page.title(), 'OVERTIME');
+  const marks = [];
+  for (const press of ['click', 'Enter']) {
+    const box = await page.locator('#start').boundingBox();
+    assert.ok(Math.abs(box.x + box.width / 2 - 960) < 2, '버튼은 가로 한가운데');
+    const at = { x: box.width * 0.7, y: box.height * 0.5 };
+    // 총알 자국이 실제로 그려지는지 버튼 그림의 달라진 화소로 확인한다
+    const pixels = () => page.evaluate(({ x, y, width, height }) => [...document.getElementById('stage').getContext('2d').getImageData(x, y, width, height).data], box);
+    await page.mouse.move(box.x + at.x, box.y + at.y);
+    await page.waitForTimeout(80);
+    const before = await pixels();
+    const began = Date.now();
+    if (press === 'click') await page.mouse.click(box.x + at.x, box.y + at.y);
+    else {
+      await page.focus('#start');
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForFunction(() => __game.title.shot?.age > 0.25);
+    const after = await pixels();
+    assert.ok(after.filter((v, i) => Math.abs(v - before[i]) > 40).length > 1500, '버튼에 자국이 보인다');
+    marks.push(await page.evaluate(() => [__game.title.shot.x, __game.title.shot.y]));
+    assert.equal(await game.state(() => __game.screen), 'title', '자국을 보여 주는 동안은 아직 타이틀');
+    await page.waitForFunction(() => __game.screen === 'playing');
+    const took = Date.now() - began;
+    assert.ok(took > 700 && took < 2500, `넘어가는 데 ${took}ms`);
+    assert.equal(await game.state(() => __game.state.shots), 0);
+    await page.keyboard.press('Escape');
+    await page.click('#pause-quit');
+    assert.equal(await game.state(() => __game.title.shot), null, '타이틀로 돌아오면 새 버튼');
+  }
+  assert.deepEqual(marks, [[111, 27], [80, 27]], '누른 자리, 키보드면 한가운데');
+  assert.deepEqual(game.errors, []);
 });
 
 test('시작하면 전체화면이 되고, 멈추면 시간이 흐르지 않는다', async (t) => {

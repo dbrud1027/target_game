@@ -1,13 +1,14 @@
 // 입력, 화면 전환, 최고 기록, 게임 루프.
 import { Sound } from './audio.js';
 import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
-import { FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
+import { DOT, FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
 import { partCenter } from './geometry.js';
 import { loadImages } from './images.js';
 import { setup as setupLight } from './light.js';
 import { render } from './render.js';
 import { createGame, shoot, staffAlive, step, timeLeft } from './sim.js';
+import { Title } from './title.js';
 import { fitView, screenToWorld, worldToScreen } from './viewport.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,10 +30,12 @@ let last = performance.now();
 let clock = 0;
 let endingLeft = 0;
 let wantsFullscreen = false;
+let curtain = 0; // 타이틀에서 넘어온 뒤 걷히는 어둠
 let armedAt = 0; // 이 시각 전의 클릭은 버튼을 누르던 클릭으로 보고 쏘지 않는다
 const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
 const sound = new Sound();
 const director = new Director(sound);
+const title = new Title();
 
 function readBest() {
   try {
@@ -63,12 +66,14 @@ function resize() {
   // 건물 옆 여백이 좁은 화면(16:10 등)에서는 HUD 를 위쪽 띠로 옮겨 계단의 괴물을 가리지 않게 한다
   document.body.classList.toggle('narrow', (view.w - FLOOR.w) / 2 < 50);
   document.documentElement.style.setProperty('--u', `${view.scale}px`);
+  document.documentElement.style.setProperty('--top', `${view.top}px`);
 }
 
 function show(next) {
   screen = next;
   const overlay = next === 'title' || next === 'pause' || next === 'result';
   $('screen').hidden = !overlay;
+  $('screen').classList.toggle('clear', next === 'title');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== next;
   $('hud').hidden = next === 'title';
   document.body.classList.toggle('playing', !overlay);
@@ -95,10 +100,23 @@ function showRecord() {
 
 function showTitle() {
   newGame();
-  game.nextInfection = Infinity; // 배경에서는 아직 평화롭게 야근 중
+  title.reset();
+  $('screen').classList.remove('shot');
   showRecord();
   sound.suspend();
   show('title');
+}
+
+// START 버튼을 쏜다. 총알 자국이 남고 사무실 불이 모두 나간 뒤 게임이 시작된다
+function shootStart(e) {
+  const box = $('start').getBoundingClientRect();
+  const dots = DOT / view.scale;
+  // 키보드로 눌렀으면 한가운데를 쏜 것으로 본다
+  const at = e.detail ? [e.clientX - box.left, e.clientY - box.top] : [box.width / 2, box.height / 2];
+  if (!title.fire(at[0] * dots, at[1] * dots)) return;
+  $('screen').classList.add('shot');
+  sound.start();
+  sound.bang();
 }
 
 function start() {
@@ -304,7 +322,7 @@ addEventListener('keydown', (e) => {
     } else enterFullscreen();
   }
 });
-$('start').addEventListener('click', start);
+$('start').addEventListener('click', shootStart);
 $('resume').addEventListener('click', resume);
 $('pause-quit').addEventListener('click', showTitle);
 $('result-again').addEventListener('click', start);
@@ -315,13 +333,26 @@ $('result-quit').addEventListener('click', showTitle);
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (screen === 'playing' || screen === 'title') {
+  if (screen === 'title') titleFrame(dt);
+  else gameFrame(dt);
+  requestAnimationFrame(frame);
+}
+
+function titleFrame(dt) {
+  if (title.update(dt)) {
+    start();
+    curtain = 1;
+    if (!document.hasFocus()) pause(); // 연출 도중 다른 창으로 옮겨 갔으면 멈춘 채로 기다린다
+  } else title.draw(ctx, view, dpr, $('start').matches(':hover, :focus-visible'));
+}
+
+function gameFrame(dt) {
+  if (screen === 'playing') {
     debt += dt;
     while (debt >= TICK) {
       step(game, TICK);
       debt -= TICK;
     }
-    if (screen === 'title' && game.params.level > 1) showTitle();
   }
   const events = game.events.splice(0);
   for (const event of events) {
@@ -345,9 +376,14 @@ function frame(now) {
       showResult();
     }
   }
-  if (screen !== 'title') updateHud();
+  updateHud();
   render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? pointer : null });
-  requestAnimationFrame(frame);
+  if (curtain > 0) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = `rgb(0 0 0 / ${curtain})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    curtain -= dt * 3;
+  }
 }
 
 showRecord();
@@ -358,8 +394,10 @@ try {
   throw error;
 }
 setupLight();
-$('start').textContent = '근무 시작';
+$('start').textContent = ''; // 글자는 그림에 들어 있다
+$('start').setAttribute('aria-label', 'START');
 $('start').disabled = false;
+title.place($('start'));
 resize();
 showTitle();
 last = performance.now();
@@ -372,6 +410,7 @@ if (debug) {
     get view() { return view; },
     get screen() { return screen; },
     director,
+    title,
     // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
     locate(id, part = 'body') {
       const a = game.actors.find((b) => b.id === id);

@@ -12,7 +12,6 @@ import pixelize as px
 
 OUT = px.ROOT / 'public' / 'sprites'
 SRC = px.ROOT / 'public' / 'src'
-TITLES = px.ROOT / 'public' / 'titles'  # 타이틀 시안. 게임이 불러오지 않도록 따로 둔다
 ROOMS = ['office', 'meeting', 'pantry', 'server', 'lounge', 'archive', 'executive']
 STAFF = ['idle', 'walk1', 'walk2', 'work1', 'work2', 'talk', 'run1', 'run2', 'freeze', 'grab1', 'grab2', 'sick', 'convulse', 'transform', 'fallen']
 STAFF_DOT = {'man': 9.1, 'woman': 8.95}  # 원본에서 도트 하나의 크기. 남자가 여자보다 조금 크게
@@ -304,8 +303,12 @@ def staff():
     return pack('staff', images, names, len(STAFF), glow, close=1, grow=1, step=1)
 
 
-# 창에 비친 괴물의 눈 자리, 정전 때도 켜져 있는 모니터가 나오기 시작하는 높이
-TITLE_EYE = {'title_1': ((490, 224), 0), 'title_2': ((686, 205), 280), 'title_3': ((738, 270), 285)}
+TITLE_EYE = (490, 224)  # 창에 비친 괴물의 눈 자리
+
+
+def save(name, a):
+    px.to_image(a).save(OUT / f'{name}.png', optimize=True)
+    return {name: {'w': a.shape[1], 'h': a.shape[0]}}
 
 
 def title(name):
@@ -314,9 +317,7 @@ def title(name):
 
     hue = px.HUE['office']
     a = tidy(px.quantize(shrink(name, 960, 540), [*range(GREYS), *hue, *px.SKIN[:3]]))
-    if name == 'title_2':
-        a[40:112, 40:424] = np.bincount(a[20:36, 40:424].ravel()).argmax()  # 로고 자리의 꺼진 전등을 지운다
-    (x, y), top = TITLE_EYE[name]
+    x, y = TITLE_EYE
     box = np.zeros(a.shape, bool)
     box[y - 14 : y + 15, x - 14 : x + 15] = True
     part, n = label(box & ((a >= 10) & (a != px.SKIN[1]) & (a != px.SKIN[2])), structure=np.ones((3, 3)))
@@ -324,45 +325,56 @@ def title(name):
     a = np.where(eye & (a < GREYS), GREYS - 1, a)
     part, n = label(np.isin(a, hue[1:]), structure=np.ones((3, 3)))
     lit = [k for k in range(1, n + 1) if np.isin(a[part == k], hue[1:3]).sum() >= 8]  # 셔츠 깃처럼 밝기만 한 조각은 뺀다
-    screens = np.isin(part, lit)
-    screens[:top] = False
-    px.to_image(a).save(TITLES / f'{name}.png', optimize=True)
-    px.to_image(np.where(screens, a, px.CLEAR)).save(TITLES / f'{name}_glow.png', optimize=True)
-    px.to_image(np.where(eye, a, px.CLEAR)).save(TITLES / f'{name}_eye.png', optimize=True)
-    return {}
+    save(f'{name}_glow', np.where(np.isin(part, lit), a, px.CLEAR))
+    save(f'{name}_eye', np.where(eye, a, px.CLEAR))
+    return save(name, a)
 
 
 def logo(name):
     a = px.indexed(px.snap(px.load(name), 8))
-    if name == 'logo_2':  # 검은 그림자 손이 검은 배경에 묻히지 않게
-        a = tone(a, {0: 4, 1: 5, 2: 5, 3: 6, 4: 6, 5: 7, NAVY: 6})
-    if name == 'logo_3':  # 발톱 자국은 글자를 실제로 도려내고, 피는 게임과 같은 파랑 한 가지로
-        blue = np.isin(a, [19, 20, 21, 25, 26])
-        a = np.where(blue, NEON_BLOOD, np.where((a < 9) | np.isin(a, [18, NAVY, NAVY + 1]), px.CLEAR, a))
     ys, xs = np.nonzero(a != px.CLEAR)
-    px.to_image(a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]).save(TITLES / f'{name}.png', optimize=True)
-    return {}
+    return save(name, a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1])
 
 
-def buttons(name):
-    """START 버튼 세 벌. 한 장의 위 절반은 평소, 아래 절반은 마우스를 올렸을 때"""
-    a = px.indexed(px.snap(px.load(name), 6), [*range(GREYS), *px.HUE['office']])
-    parts = [img for img, _ in px.split(a, 3, 2)]
-    for k in range(3):
-        pair = parts[k * 2 : k * 2 + 2]
-        h, w = max(p.shape[0] for p in pair), max(p.shape[1] for p in pair)
-        sheet = np.full((h * 2, w), px.CLEAR)
-        for i, p in enumerate(pair):
-            left = (w - p.shape[1]) // 2
-            sheet[(i + 1) * h - p.shape[0] : (i + 1) * h, left : left + p.shape[1]] = p
-        px.to_image(sheet).save(TITLES / f'start_{k + 1}.png', optimize=True)
-    return {}
+def button(name):
+    """START 버튼. 시안 세 벌 가운데 둘째 줄의 키보드 키를 쓴다. 왼쪽은 평소, 오른쪽은 마우스를 올렸을 때"""
+    a = px.indexed(px.snap(px.load('start_buttons'), 6), [*range(GREYS), *px.HUE['office']])
+    pair = [img for img, _ in px.split(a, 3, 2)][2:4]
+    h, w = max(p.shape[0] for p in pair), max(p.shape[1] for p in pair)
+    sheet = np.full((h, w * 2), px.CLEAR)
+    for i, p in enumerate(pair):
+        left = i * w + (w - p.shape[1]) // 2
+        sheet[h - p.shape[0] :, left : left + p.shape[1]] = p
+    save(name, sheet)
+    return {name: {'w': w, 'h': h, 'x': w // 2, 'cols': 2, 'frames': {'idle': 0, 'lit': 1}}}
+
+
+def bullet(name):
+    """버튼에 남는 총알 자국. 네 칸 모두 구멍 한가운데가 칸의 가운데에 오게 한다"""
+    a = px.indexed(px.snap(px.load(name), 11.7), [*range(GREYS), *px.HUE['office'][3:]])
+    size, half = 96, [n // 2 for n in a.shape]
+    sheet = np.full((size, size * 4), px.CLEAR)
+    for k in range(4):
+        cell = a[(k // 2) * half[0] :][: half[0], (k % 2) * half[1] :][:, : half[1]]
+        cell = px.resize(cell, half[1] * 8 // 5, half[0] * 8 // 5)  # 도트 크기는 그대로 두고 자국만 1.6배로
+        core = cell == 0 if k else cell != px.CLEAR
+        ys, xs = np.nonzero(core)
+        cy, cx = (int(round(np.median(v))) for v in (ys, xs))
+        for y, x in np.argwhere(cell != px.CLEAR):
+            v, u = y - cy + size // 2, x - cx + size // 2
+            if 0 <= v < size and 0 <= u < size:
+                sheet[v, k * size + u] = cell[y, x]
+    hole, smoke = sheet[:, size * 2 : size * 3], sheet[:, size * 3 :]
+    pad = np.pad(hole != px.CLEAR, 1)
+    near = np.any([pad[1 + dy : size + 1 + dy, 1 + dx : size + 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)], 0)
+    smoke[(near & (hole != 0)) | (smoke == hole)] = px.CLEAR  # 금은 버튼 위에만 그려야 하므로 연기만 남긴다
+    save(name, sheet)
+    return {name: {'w': size, 'h': size, 'x': size // 2, 'cols': 4, 'frames': {'flash': 0, 'burst': 1, 'hole': 2, 'smoke': 3}}}
 
 
 def job(name):
-    for start, make in (('title_', title), ('logo_', logo), ('start_', buttons)):
-        if name.startswith(start):
-            return make(name)
+    if name in (special := {'title': title, 'logo': logo, 'start': button, 'fx_bullet': bullet}):
+        return special[name](name)
     if name == 'staff':
         return staff()
     if name == 'lamps':
@@ -395,8 +407,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    TITLES.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter']
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'start', 'fx_bullet']
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):

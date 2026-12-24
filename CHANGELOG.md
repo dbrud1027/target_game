@@ -2,6 +2,43 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 21:33 · OVERTIME 타이틀 화면을 게임에 적용(일러스트 1, 로고 1, 버튼 2). START 를 누르면 총성과 함께 누른 자리에 총알 자국이 남고, 불이 나가 괴물의 눈만 남았다가 게임으로 넘어감
+
+- 기획자가 시안을 골라 확정. 쓰지 않는 시안과 비교 화면은 지움. 게임 규칙과 난이도는 그대로
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/prompts.mjs`
+  - 수정: `public/gallery.html`
+  - 수정: `public/index.html`
+  - 추가: `public/sprites/fx_bullet.png`
+  - 이름 변경: `public/titles/logo_1.png → public/sprites/logo.png`
+  - 추가: `public/sprites/start.png`
+  - 이름 변경: `public/titles/title_1.png → public/sprites/title.png`
+  - 이름 변경: `public/titles/title_1_eye.png → public/sprites/title_eye.png`
+  - 이름 변경: `public/titles/title_1_glow.png → public/sprites/title_glow.png`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/images.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/sheets.js`
+  - 추가: `public/src/title.js`
+  - 수정: `public/style.css`
+  - 삭제: `public/titles.html`
+  - 삭제: `public/titles/logo_2.png`
+  - 삭제: `public/titles/logo_3.png`
+  - 삭제: `public/titles/start_1.png`
+  - 삭제: `public/titles/start_2.png`
+  - 삭제: `public/titles/start_3.png`
+  - 삭제: `public/titles/title_2.png`
+  - 삭제: `public/titles/title_2_eye.png`
+  - 삭제: `public/titles/title_2_glow.png`
+  - 삭제: `public/titles/title_3.png`
+  - 삭제: `public/titles/title_3_eye.png`
+  - 삭제: `public/titles/title_3_glow.png`
+  - 수정: `scripts/server.mjs`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+
 ## 2026-12-24 21:25 · OVERTIME 타이틀 화면 시안: 일러스트, 로고, START 버튼 3개씩과 조합해 보는 화면(/titles.html). 피 색을 그림과 코드에서 하나로 통일
 
 - 기획자가 타이틀로 쓸 시안을 고를 수 있게. 고른 조합만 게임에 넣는다
