@@ -2,26 +2,34 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openGame } from './helpers.mjs';
 
-test('버티면 클리어되고, 다음 레벨은 한 층 증축되며, 진행 상황이 저장된다', async (t) => {
+test('항상 레벨 1에서 시작하고, 버티면 화면이 끊기지 않고 새 층이 쌓이며 이어진다', async (t) => {
   const game = await openGame();
   t.after(game.close);
   const { page } = game;
-  await game.start();
-  assert.equal(await page.textContent('#hud-time'), '1:00');
-  await game.state(() => (__game.state.time = __game.state.params.duration - 0.3));
-  await page.waitForFunction(() => __game.screen === 'result');
-  assert.equal(await page.textContent('#result-title'), '생존 성공');
-  assert.match(await page.textContent('#result-build'), /4층에 서버실 증축/);
-  await page.click('#result-next');
-  await page.waitForFunction(() => __game.screen === 'playing');
-  assert.deepEqual(await game.state(() => [__game.state.floors.length, __game.state.params.duration]), [4, 90]);
+  // 주소로 레벨을 바꿔 시작할 수 없다(테스트용 debug 일 때만 가능)
+  await page.goto(`${game.origin}/?level=7`);
+  await page.click('#start');
+  assert.equal(await page.textContent('#hud-level'), '1');
+  assert.equal(await page.locator('#hud-floors li').count(), 3);
 
-  await page.goto(`${game.origin}/?debug=1`);
-  assert.equal(await page.textContent('#title-level'), '레벨 2');
+  await page.goto(`${game.origin}/?debug=1&windowed=1`);
+  await game.start();
+  for (const [level, floors, duration] of [[2, 4, 90], [3, 5, 120]]) {
+    await game.state(() => {
+      __game.state.nextInfection = Infinity;
+      __game.state.time = __game.state.params.duration - 0.05;
+    });
+    await page.waitForFunction((l) => __game.state.params.level === l, level);
+    assert.equal(await game.state(() => __game.screen), 'playing', '결과 화면으로 끊기지 않는다');
+    assert.match(await page.textContent('#banner'), new RegExp(`레벨 ${level}.*${floors}층 .* 증축`));
+    assert.deepEqual(await game.state(() => [__game.state.floors.length, __game.state.params.duration]), [floors, duration]);
+    await page.waitForFunction(() => __game.state.phase === 'play');
+    assert.equal(await game.camera(), floors - 1, '화면이 새로 쌓인 층을 보여 준다');
+  }
   assert.deepEqual(game.errors, []);
 });
 
-test('직원이 모두 죽으면 시간이 남아도 게임 오버', async (t) => {
+test('직원이 모두 죽으면 리타이어하고, 도달한 레벨이 최고 기록으로 남는다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);
   await game.start();
@@ -33,6 +41,9 @@ test('직원이 모두 죽으면 시간이 남아도 게임 오버', async (t) =
   });
   await game.page.waitForFunction(() => __game.screen === 'result');
   assert.match(await game.page.textContent('#result-reason'), /모두 사라졌습니다/);
+  assert.equal(await game.page.textContent('#result-best'), '최고 기록 갱신');
+  await game.page.goto(game.origin);
+  assert.equal(await game.page.textContent('#title-best'), '최고 기록: 레벨 1');
 });
 
 test('시작하면 전체화면이 되고, 멈추면 시간이 흐르지 않는다', async (t) => {

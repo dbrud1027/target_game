@@ -1,9 +1,10 @@
 // 더미 그림. 도트 그래픽이 나오면 이 파일의 함수 안쪽만 drawImage 로 바꾸면 된다.
 // 좌표 약속 (단위: 논리 픽셀, 640x360 기준)
 //   room / shutter : 층의 왼쪽 위가 (0, 0). 층 그림은 540x180, 바닥선은 y = 166
-//   actor / corpse : 발밑 가운데가 (0, 0). 위로 갈수록 y 가 작아진다. 몸 크기는 geometry.js 의 BODY
+//   actor / corpse : 발밑 가운데가 (0, 0). 위로 갈수록 y 가 작아진다. 몸 크기는 geometry.js 의 BODY 와 bodyParts
+//   그 밖의 화면 효과 : 화면 왼쪽 위가 (0, 0)
 import { FLOOR, ROOMS, VIEW } from './config.js';
-import { BODY } from './geometry.js';
+import { bodyParts } from './geometry.js';
 
 const FONT = '"Malgun Gothic", sans-serif';
 const GROUND = FLOOR.h - FLOOR.base;
@@ -29,18 +30,27 @@ function mix(from, to, t) {
   return `rgb(${[0, 1, 2].map((i) => Math.round(c(from, i) + (c(to, i) - c(from, i)) * t)).join(' ')})`;
 }
 
-export function backdrop(ctx, width, camera) {
+export function backdrop(ctx, width, camera, lightning) {
   const sky = ctx.createLinearGradient(0, 0, 0, VIEW.h);
-  sky.addColorStop(0, '#0a0d1a');
-  sky.addColorStop(1, '#1a1c30');
+  sky.addColorStop(0, mix('#070913', '#6d7899', lightning));
+  sky.addColorStop(1, mix('#1a1424', '#9aa3bd', lightning));
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, VIEW.h);
+  ctx.fillRect(-20, -20, width + 40, VIEW.h + 40);
   // 멀리 있는 도시. 건물보다 느리게 움직여 거리감을 준다.
-  for (let i = 0; i * 34 < width; i++) {
-    const h = 90 + ((i * 73) % 110);
+  for (let i = -1; i * 34 < width + 20; i++) {
+    const h = 90 + (((i + 3) * 73) % 110);
     const y = VIEW.h - h + camera * 14;
-    rect(ctx, '#11142a', i * 34, y, 30, h + 400);
+    rect(ctx, '#0c0e1e', i * 34, y, 30, h + 400);
     for (let w = 0; w < 8; w++) if ((i * 7 + w * 5) % 4 === 0) rect(ctx, '#4d4a3f', i * 34 + 5 + (w % 3) * 8, y + 10 + w * 12, 3, 4);
+  }
+}
+
+export function rain(ctx, width, time) {
+  ctx.fillStyle = 'rgb(170 190 230 / .16)';
+  for (let i = 0; i < 90; i++) {
+    const speed = 520 + (i % 7) * 60;
+    const y = ((i * 97 + time * speed) % (VIEW.h + 40)) - 20;
+    ctx.fillRect(((i * 53) % (width + 40)) - 20 - y * 0.06, y, 0.8, 13);
   }
 }
 
@@ -160,46 +170,99 @@ export function ground(ctx, width, buildingX) {
   rect(ctx, '#2b2f3b', -buildingX, 0, width, 5);
 }
 
-export function actor(ctx, a, time, culpritFloor) {
-  const b = BODY[a.type];
+export function actor(ctx, a, time) {
+  if (a.type === 'monster') drawMonster(ctx, a, time);
+  else drawHuman(ctx, a, time);
+}
+
+const box = (ctx, color, p) => rect(ctx, color, p.x - p.w / 2, -p.y - p.h, p.w, p.h);
+
+function drawMonster(ctx, a, time) {
+  const g = a.grow;
+  const side = a.dir < 0 ? -1 : 1;
+  const hurt = a.flinch > 0;
+  const color = { leg: '#35090f', body: '#4e0d16', arm: '#6b131e', head: '#7f1824' };
+  for (const p of bodyParts(a)) {
+    box(ctx, hurt ? '#e0586a' : color[p.part], p);
+    if (p.part === 'body') {
+      // 갈비뼈와 찢어진 셔츠, 넥타이. 원래 직원이었다는 흔적
+      for (let i = 0; i < 4; i++) rect(ctx, '#2a060b', p.x - p.w * 0.38, -p.y - p.h * (0.82 - i * 0.17), p.w * 0.76, 3 * g);
+      rect(ctx, '#c9c4b4', p.x - p.w / 2, -p.y - p.h * 0.24, p.w * 0.3, p.h * 0.16);
+      rect(ctx, '#23355e', p.x - 3 * g, -p.y - p.h, 6 * g, p.h * 0.55);
+    } else if (p.part === 'arm') {
+      const long = p.w > p.h;
+      for (let i = 0; i < 3; i++) {
+        if (long) rect(ctx, '#e9dfc8', side > 0 ? p.x + p.w / 2 - 8 * g : p.x - p.w / 2, -p.y - p.h + (2 + i * 5) * g, 8 * g, 3 * g);
+        else rect(ctx, '#e9dfc8', p.x - p.w / 2 + (1 + i * 5) * g, a.state === 'charge' ? -p.y - p.h : -p.y - 9 * g, 3 * g, 9 * g);
+      }
+    } else if (p.part === 'head') {
+      const open = a.state === 'attack' || a.state === 'charge' ? 13 : 6 + Math.floor(time * 5 + a.id) % 2 * 3;
+      const left = p.x - p.w / 2;
+      const jaw = -p.y - 3 * g - open * g;
+      rect(ctx, '#140204', left + 3 * g, jaw, p.w - 6 * g, open * g);
+      for (let i = 0; i < 5; i++) rect(ctx, '#f0e8d2', left + (4 + i * 6) * g, jaw, 3 * g, 4 * g);
+    }
+  }
+}
+
+function drawHuman(ctx, a, time) {
+  const [body, head] = bodyParts(a);
+  const top = -body.h - head.h;
+  const sick = a.infection ? Math.min(1, a.infection.t / a.infection.total) : 0;
+  const flicker = sick > 0 && Math.floor(time * 10) % 3 === 0 ? 0.25 : 0;
+  const tone = Math.min(1, sick * 0.85 + flicker);
+  const skin = mix(SKIN, '#6fae4a', tone);
+  const running = a.state === 'flee' || a.state === 'grabbed';
+  const stride = running ? Math.floor(time * 14 + a.id) % 2 : a.state === 'walk' ? Math.floor(time * 6 + a.id) % 2 : 0;
   ctx.save();
   if (a.dir < 0) ctx.scale(-1, 1);
-  if (a.type === 'monster') {
-    rect(ctx, '#7d1420', -b.w / 2, -b.h, b.w, b.h);
-    rect(ctx, '#4a0b13', -b.w / 2, -9, b.w, 9);
-    rect(ctx, '#a51d2c', -b.w / 2, -b.h - b.headH, b.headW + 2, b.headH + 1);
-    rect(ctx, '#a51d2c', -b.headW / 2, -b.h - b.headH, b.headW, b.headH + 1);
-    rect(ctx, '#ffe14d', 0, -b.h - 9, 3, 3);
-    rect(ctx, '#ffe14d', 5, -b.h - 9, 3, 3);
-    rect(ctx, '#fff', -1, -b.h - 3, 9, 2);
-    if (a.state === 'charge') rect(ctx, '#ffe14d', -b.w / 2, -b.h, b.w, 3);
-    const reach = a.state === 'attack' || a.state === 'charge' ? 5 : Math.floor(time * 6 + a.id) % 2;
-    rect(ctx, '#d13a48', b.w / 2 - 8, -b.h + 6 - reach, 8, 5);
-    rect(ctx, '#d13a48', b.w / 2 - 8, -b.h + 16 + reach, 8, 5);
+  rect(ctx, '#2b3042', -body.w / 2, -10, body.w / 2 - 0.5, stride ? 8 : 10);
+  rect(ctx, '#2b3042', 0.5, -10, body.w / 2 - 0.5, stride ? 10 : running ? 8 : 10);
+  rect(ctx, mix(SHIRTS[a.id % SHIRTS.length], '#5a1030', tone), -body.w / 2, -body.h, body.w, body.h - 10);
+  rect(ctx, skin, -head.w / 2, top, head.w, head.h);
+  rect(ctx, '#33261f', -head.w / 2, top, head.w, 3);
+  if (sick < 0.5) rect(ctx, '#1a1a1a', 2, -body.h - 6, 2, 2);
+  if (running) {
+    rect(ctx, skin, -body.w / 2, top + 2, 2, 12);
+    rect(ctx, skin, body.w / 2 - 2, top + 2, 2, 12);
+    rect(ctx, '#5a1010', 1, -body.h - 3, 3, 2);
   } else {
-    const sick = a.infection ? Math.min(1, a.infection.t / a.infection.total) : 0;
-    const flicker = sick > 0 && Math.floor(time * 10) % 3 === 0 ? 0.25 : 0;
-    const tone = Math.min(1, sick * 0.8 + flicker);
-    rect(ctx, mix(SHIRTS[a.id % SHIRTS.length], '#5a1030', tone), -b.w / 2, -b.h, b.w, b.h);
-    rect(ctx, '#2b3042', -b.w / 2, -10, b.w, 10);
-    rect(ctx, mix(SKIN, '#6fae4a', tone), -b.headW / 2, -b.h - b.headH, b.headW, b.headH);
-    rect(ctx, '#33261f', -b.headW / 2, -b.h - b.headH, b.headW, 3);
-    rect(ctx, sick >= 0.5 ? '#ff3020' : '#1a1a1a', 2, -b.h - 6, 2, 2);
     const typing = a.state === 'work' ? Math.floor(time * 5 + a.id) % 2 : 0;
-    rect(ctx, mix(SKIN, '#6fae4a', tone), 1, -b.h + 8 + typing, 5, 3);
+    rect(ctx, skin, 1, -body.h + 8 + typing, 5, 3);
   }
   ctx.restore();
-
-  const top = -b.h - b.headH;
   if (a.state === 'talk' && Math.floor(time * 1.5 + a.id) % 2) {
     rect(ctx, '#f4f1e6', -8, top - 13, 16, 9);
     for (let i = 0; i < 3; i++) rect(ctx, '#39404f', -5 + i * 4, top - 9, 2, 2);
   }
-  if (a.state === 'grabbed') text(ctx, '!', 0, top - 4, 14, '#ffe14d', 'center');
-  if (a.maxHp > 1) {
-    for (let i = 0; i < a.maxHp; i++) rect(ctx, i < a.hp ? '#ff4d3d' : '#2a1114', (i - a.maxHp / 2) * 8 + 1, top - 6, 6, 3);
+}
+
+// 어둠 위에 그리는 것: 눈빛, 체력, 표식. 정전이 되어도 눈빛만은 보인다.
+export function glow(ctx, a, culpritFloor) {
+  if (a.type === 'human') {
+    if (a.infection && a.infection.t / a.infection.total >= 0.5) rect(ctx, '#ff3020', a.dir < 0 ? -4 : 2, -30, 2.4, 2.4);
+    if (a.state === 'grabbed') text(ctx, '!', 0, -39, 14, '#ffe14d', 'center');
+    return;
   }
-  if (culpritFloor) text(ctx, `▼ ${culpritFloor}F 초토화범`, 0, top - 10, 8, '#ffe14d', 'center');
+  const head = bodyParts(a).at(-1);
+  const g = a.grow;
+  const side = a.dir < 0 ? -1 : 1;
+  for (const x of [-2, 10]) {
+    const eye = head.x + x * side * g;
+    rect(ctx, 'rgb(255 60 20 / .35)', eye - 5 * g, -head.y - 25 * g, 10 * g, 9 * g);
+    rect(ctx, '#ffe14d', eye - 3 * g, -head.y - 23 * g, 6 * g, 5 * g);
+  }
+  if (a.hp < a.maxHp) {
+    rect(ctx, '#1a0508', -26, -158, 52, 4);
+    rect(ctx, '#ff4d3d', -26, -158, (52 * a.hp) / a.maxHp, 4);
+  }
+  if (culpritFloor) text(ctx, `▼ ${culpritFloor}F 초토화범`, 0, -146, 10, '#ffe14d', 'center');
+}
+
+// 전등 밝기만큼 층을 어둡게 덮는다. alarm 은 괴물이 있는 층의 비상등
+export function darkness(ctx, brightness, alarm, time) {
+  rect(ctx, `rgb(2 2 8 / ${(1 - brightness) * 0.9})`, 0, 0, FLOOR.w, FLOOR.h);
+  if (alarm) rect(ctx, `rgb(190 10 10 / ${0.1 + 0.08 * Math.sin(time * 6)})`, 0, 0, FLOOR.w, FLOOR.h);
 }
 
 export function corpse(ctx, c) {
@@ -224,12 +287,66 @@ export function shutter(ctx, floor, remaining) {
   ctx.restore();
 }
 
-export function scope(ctx, width) {
-  const g = ctx.createRadialGradient(width / 2, VIEW.h / 2, VIEW.h * 0.45, width / 2, VIEW.h / 2, width * 0.62);
+// 조준점 주변만 또렷하고 가장자리는 어둡다. 위기일수록 좁아지고, 심장 박동에 맞춰 붉게 조여 온다.
+export function scope(ctx, width, x, y, danger, beat) {
+  const g = ctx.createRadialGradient(x, y, 70 - danger * 20, x, y, width * (0.62 - danger * 0.12));
   g.addColorStop(0, 'rgb(0 0 0 / 0)');
-  g.addColorStop(1, 'rgb(0 0 0 / .55)');
+  g.addColorStop(1, `rgb(0 0 4 / ${0.55 + danger * 0.2})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, VIEW.h);
+  const red = danger * (0.22 + beat * 0.3);
+  if (red < 0.02) return;
+  const r = ctx.createRadialGradient(width / 2, VIEW.h / 2, VIEW.h * 0.4, width / 2, VIEW.h / 2, width * 0.6);
+  r.addColorStop(0, 'rgb(160 0 0 / 0)');
+  r.addColorStop(1, `rgb(170 0 0 / ${red})`);
+  ctx.fillStyle = r;
+  ctx.fillRect(0, 0, width, VIEW.h);
+}
+
+export function splat(ctx, s, width) {
+  // 가운데를 가리지 않도록 화면 가장자리에만 튄다
+  const x = s.x < 0.5 ? s.x * width * 0.4 : width * (0.6 + s.x * 0.4);
+  ctx.globalAlpha = Math.max(0, 1 - s.age / 2.2) * 0.75;
+  const y = s.y * VIEW.h + s.age * 10;
+  rect(ctx, '#6d0a10', x - s.r / 2, y - s.r / 2, s.r, s.r * 0.8);
+  rect(ctx, '#6d0a10', x - s.r * 0.8, y - s.r * 0.2, s.r * 1.5, s.r * 0.3);
+  rect(ctx, '#6d0a10', x - s.r * 0.1, y, s.r * 0.18, s.r * (0.9 + s.age));
+  ctx.globalAlpha = 1;
+}
+
+// 화면 밖 위아래에서 비명이 들린 방향
+export function cue(ctx, width, side, strength) {
+  if (strength <= 0) return;
+  const up = side === 'up';
+  const g = ctx.createLinearGradient(0, up ? 0 : VIEW.h, 0, up ? 46 : VIEW.h - 46);
+  g.addColorStop(0, `rgb(220 20 10 / ${strength * 0.6})`);
+  g.addColorStop(1, 'rgb(220 20 10 / 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, up ? 0 : VIEW.h - 46, width, 46);
+  ctx.globalAlpha = Math.min(1, strength);
+  text(ctx, up ? '▲' : '▼', width / 2, up ? 20 : VIEW.h - 8, 16, '#ffd9d2', 'center');
+  ctx.globalAlpha = 1;
+}
+
+// 전원이 죽었을 때 화면을 덮치는 얼굴
+export function jumpscare(ctx, width, age) {
+  const p = Math.min(1, age / 0.28);
+  const size = VIEW.h * (0.25 + p * p * 1.5);
+  const jolt = Math.sin(age * 70) * 5;
+  rect(ctx, `rgb(0 0 0 / ${p * 0.92})`, 0, 0, width, VIEW.h);
+  ctx.save();
+  ctx.translate(width / 2 + jolt, VIEW.h / 2);
+  rect(ctx, '#5c0f19', -size * 0.5, -size * 0.5, size, size);
+  for (const x of [-0.32, 0.1]) {
+    rect(ctx, '#160205', x * size, -size * 0.32, size * 0.24, size * 0.2);
+    rect(ctx, '#ffe14d', (x + 0.07) * size, -size * 0.26, size * 0.1, size * 0.09);
+  }
+  rect(ctx, '#120103', -size * 0.38, size * 0.02, size * 0.76, size * 0.36);
+  for (let i = 0; i < 7; i++) {
+    rect(ctx, '#efe6cf', (-0.36 + i * 0.105) * size, size * 0.02, size * 0.06, size * 0.11);
+    rect(ctx, '#efe6cf', (-0.32 + i * 0.105) * size, size * 0.28, size * 0.06, size * 0.1);
+  }
+  ctx.restore();
 }
 
 // recoil: 방금 쐈으면 1, 잠시 뒤 0. 조준점 자체는 움직이지 않는다.

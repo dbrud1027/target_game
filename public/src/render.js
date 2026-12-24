@@ -3,50 +3,9 @@ import { FLOOR, VIEW } from './config.js';
 import { drawOrder, footY } from './geometry.js';
 import * as skin from './skin.js';
 
-const BLOOD = { monster: '#d13a48', human: '#c7352b' };
+const MARK_COLOR = { miss: '#cfd6e0', shutter: '#cfd6e0', head: '#ffe14d', human: '#ff4d3d' };
 
-export class Effects {
-  constructor() {
-    this.marks = [];
-    this.bits = [];
-    this.recoil = 0;
-  }
-
-  add(event) {
-    if (event.type === 'shot') {
-      this.recoil = 1;
-      this.marks.push({ x: event.x, y: event.y, age: 0, hit: event.kind !== 'miss' });
-    } else if (event.type === 'death') {
-      this.burst(event.x, event.y + 20, BLOOD[event.actor], event.cause === 'shutter' ? 40 : 16);
-    } else if (event.type === 'blast') {
-      const y = event.floor * FLOOR.h + FLOOR.base + 10;
-      for (let x = event.left; x < event.right; x += 14) this.burst(x, y, '#ff7a3d', 3);
-    } else if (event.type === 'transform') {
-      this.burst(event.x, event.y + 24, '#6fae4a', 14);
-    }
-  }
-
-  burst(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-      this.bits.push({ x, y, vx: (Math.random() - 0.5) * 150, vy: Math.random() * 130, age: 0, color });
-    }
-  }
-
-  update(dt) {
-    this.recoil = Math.max(0, this.recoil - dt * 7);
-    for (const m of this.marks) m.age += dt;
-    this.marks = this.marks.filter((m) => m.age < 0.35);
-    for (const b of this.bits) {
-      b.age += dt;
-      b.vy -= 320 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-    }
-    this.bits = this.bits.filter((b) => b.age < 0.6);
-  }
-}
-
-export function render(ctx, { view, dpr, game, camera, effects, time, pointer }) {
+export function render(ctx, { view, dpr, game, camera, director, time, pointer }) {
   const unit = view.scale * dpr;
   const buildingX = (view.w - FLOOR.w) / 2;
   const screenY = (worldY) => (camera + 0.5) * FLOOR.h + VIEW.h / 2 - worldY;
@@ -66,45 +25,68 @@ export function render(ctx, { view, dpr, game, camera, effects, time, pointer })
   ctx.rect(0, 0, view.w, VIEW.h);
   ctx.clip();
 
-  skin.backdrop(ctx, view.w, camera);
-  const visible = game.floors.filter((f) => Math.abs(f.index - camera) < 1.6);
-  const near = (floor) => Math.abs(floor - camera) < 2.6;
-  if (camera < 1.5) at(buildingX, screenY(0), () => skin.ground(ctx, view.w, buildingX));
-  if (camera > game.floors.length - 2.6) at(buildingX, screenY(game.floors.length * FLOOR.h), () => skin.roof(ctx));
-  for (const f of visible) at(buildingX, screenY((f.index + 1) * FLOOR.h), () => skin.room(ctx, f, time));
+  ctx.save();
+  ctx.translate(director.offset.x, director.offset.y);
+  skin.backdrop(ctx, view.w, camera, director.lightning * 0.6);
 
-  for (const a of game.actors) {
-    if (!a.area || !near(a.floor)) continue;
+  const drop = (floor) => director.dropHeight(game, floor);
+  const floorTop = (f) => screenY((f.index + 1) * FLOOR.h + drop(f.index));
+  const visible = game.floors.filter((f) => Math.abs(f.index - camera) < 1.7);
+  const actors = drawOrder(game.actors).filter((a) => Math.abs(a.floor - camera) < 2.6);
+  const atActor = (a, draw) => at(buildingX + a.x + a.shake, screenY(footY(a) + drop(a.floor)), draw);
+
+  if (camera < 1.7) at(buildingX, screenY(0), () => skin.ground(ctx, view.w, buildingX));
+  const top = game.floors.at(-1);
+  if (camera > top.index - 2.6) at(buildingX, floorTop(top), () => skin.roof(ctx));
+  for (const f of visible) at(buildingX, floorTop(f), () => skin.room(ctx, f, time));
+  for (const a of actors) {
+    if (!a.area) continue;
     const progress = 1 - a.timer / game.params.skillCharge;
     at(buildingX, screenY((a.floor + 1) * FLOOR.h), () => skin.dangerArea(ctx, a.area.left, a.area.right, progress, time));
   }
   for (const c of game.corpses) {
-    if (near(c.floor)) at(buildingX + c.x, screenY(footY({ ...c, climb: null })), () => skin.corpse(ctx, c));
+    if (Math.abs(c.floor - camera) < 1.7) at(buildingX + c.x, screenY(footY(c)), () => skin.corpse(ctx, c));
   }
-  for (const a of drawOrder(game.actors)) {
-    if (!near(a.floor)) continue;
+  for (const a of actors) atActor(a, () => skin.actor(ctx, a, time));
+
+  for (const f of visible) {
+    const alarm = game.actors.some((a) => a.type === 'monster' && a.floor === f.index);
+    const brightness = Math.min(1, director.light(f.index).value + director.lightning * 0.35);
+    at(buildingX, floorTop(f), () => skin.darkness(ctx, brightness, alarm, time));
+  }
+  for (const a of actors) {
     const ruined = a.type === 'monster' ? game.floors.find((f) => f.culprit === a.id) : null;
-    at(buildingX + a.x + a.shake, screenY(footY(a)), () => skin.actor(ctx, a, time, ruined ? ruined.index + 1 : null));
+    atActor(a, () => skin.glow(ctx, a, ruined ? ruined.index + 1 : null));
   }
   for (const f of visible) {
-    if (f.cover > 0) at(buildingX, screenY((f.index + 1) * FLOOR.h), () => skin.shutter(ctx, f, game.params.shutterTime - f.timer));
+    if (f.cover > 0) at(buildingX, floorTop(f), () => skin.shutter(ctx, f, game.params.shutterTime - f.timer));
   }
 
-  for (const b of effects.bits) {
+  for (const b of director.bits) {
     ctx.fillStyle = b.color;
-    ctx.fillRect(buildingX + b.x - 1.5, screenY(b.y) - 1.5, 3, 3);
+    ctx.fillRect(buildingX + b.x - b.size / 2, screenY(b.y) - b.size / 2, b.size, b.size);
   }
-  for (const m of effects.marks) {
-    ctx.globalAlpha = 1 - m.age / 0.35;
-    ctx.strokeStyle = m.hit ? '#ffe14d' : '#cfd6e0';
-    ctx.lineWidth = 1;
+  for (const m of director.marks) {
+    ctx.globalAlpha = 1 - m.age / 0.4;
+    ctx.strokeStyle = MARK_COLOR[m.kind] ?? '#ff9a4d';
+    ctx.lineWidth = m.kind === 'head' ? 2 : 1;
     ctx.beginPath();
-    ctx.arc(buildingX + m.x, screenY(m.y), 2 + m.age * 26, 0, Math.PI * 2);
+    ctx.arc(buildingX + m.x, screenY(m.y), 2 + m.age * (m.kind === 'head' ? 60 : 30), 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
+  skin.rain(ctx, view.w, time);
+  ctx.restore();
 
-  skin.scope(ctx, view.w);
-  if (pointer) at(pointer.x / view.scale, (pointer.y - view.top) / view.scale, () => skin.crosshair(ctx, effects.recoil));
+  // 여기부터는 조준경 쪽이라 화면 흔들림을 타지 않는다
+  const aim = pointer
+    ? { x: pointer.x / view.scale, y: (pointer.y - view.top) / view.scale }
+    : { x: view.w / 2, y: VIEW.h / 2 };
+  skin.scope(ctx, view.w, aim.x, aim.y, director.danger, director.beat);
+  for (const s of director.splats) skin.splat(ctx, s, view.w);
+  skin.cue(ctx, view.w, 'up', director.cue.up);
+  skin.cue(ctx, view.w, 'down', director.cue.down);
+  if (pointer) at(aim.x, aim.y, () => skin.crosshair(ctx, director.recoil));
+  if (director.scare?.reason === 'wiped') skin.jumpscare(ctx, view.w, director.scare.age);
   ctx.restore();
 }

@@ -1,46 +1,52 @@
-// 입력, 화면 전환, 저장된 레벨, 게임 루프.
+// 입력, 화면 전환, 최고 기록, 게임 루프.
+import { Sound } from './audio.js';
 import { FloorCamera, wheelNotches } from './camera.js';
-import { ROOMS, RULES, TICK, levelParams } from './config.js';
-import { Effects, render } from './render.js';
+import { ROOMS, RULES, TICK } from './config.js';
+import { Director } from './director.js';
+import { partCenter } from './geometry.js';
+import { render } from './render.js';
 import { createGame, shoot, staffAlive, step, timeLeft } from './sim.js';
-import { fitView, screenToWorld } from './viewport.js';
+import { fitView, screenToWorld, worldToScreen } from './viewport.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
+const debug = query.has('debug');
 const canvas = $('stage');
 const ctx = canvas.getContext('2d', { alpha: false });
-const SAVE_KEY = 'nightshift.level';
+const BEST_KEY = 'nightshift.best';
 
-let unlocked = readUnlocked();
-let level = Math.max(1, Math.trunc(Number(query.get('level'))) || unlocked);
+let best = readBest();
 let screen = 'title'; // title | playing | pause | ending | result
 let view;
 let dpr = 1;
 let game;
 let camera;
-let effects;
 let debt = 0; // 아직 계산하지 않은 시간
 let last = performance.now();
 let clock = 0;
 let endingLeft = 0;
 let wantsFullscreen = false;
 const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+const sound = new Sound();
+const director = new Director(sound);
 
-function readUnlocked() {
+function readBest() {
   try {
-    return Math.max(1, Math.trunc(Number(localStorage.getItem(SAVE_KEY))) || 1);
+    return Math.max(0, Math.trunc(Number(localStorage.getItem(BEST_KEY))) || 0);
   } catch {
-    return 1; // 저장소가 막힌 브라우저에서도 플레이는 된다
+    return 0; // 저장소가 막힌 브라우저에서도 플레이는 된다
   }
 }
 
-function saveUnlocked(value) {
-  unlocked = Math.max(unlocked, value);
+function saveBest(level) {
+  if (level <= best) return false;
+  best = level;
   try {
-    localStorage.setItem(SAVE_KEY, String(unlocked));
+    localStorage.setItem(BEST_KEY, String(best));
   } catch {
     // 저장하지 못하면 이번 실행 동안만 유지된다
   }
+  return true;
 }
 
 // ───────────── 화면 ─────────────
@@ -62,54 +68,51 @@ function show(next) {
   document.body.classList.toggle('playing', !overlay);
 }
 
-function loadLevel(target) {
-  level = target;
-  const seed = Number(query.get('seed')) || Math.floor(Math.random() * 2 ** 31);
+function newGame() {
+  // 시작 레벨과 시드 지정은 테스트용(?debug=1)일 때만 듣는다
+  const level = debug ? Math.max(1, Math.trunc(Number(query.get('level'))) || 1) : 1;
+  const seed = (debug && Number(query.get('seed'))) || Math.floor(Math.random() * 2 ** 31);
   game = createGame({ level, seed });
-  camera = new FloorCamera(game.floors.length, game.floors.length - 1);
-  effects = new Effects();
+  camera = new FloorCamera(game.floors.length, Math.floor(game.floors.length / 2));
+  director.reset();
   debt = 0;
   $('hud-feed').replaceChildren();
+  $('banner').replaceChildren();
 }
 
 const roomName = (floor) => ROOMS[floor % ROOMS.length].name;
-const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-function showTitle(target = level) {
-  loadLevel(target);
-  game.nextInfection = Infinity; // 배경에서는 평화롭게 야근 중
-  const p = levelParams(level);
-  $('title-level').textContent = `레벨 ${level}`;
-  $('title-info').textContent = `${p.floors}층 건물 · ${minutes(p.duration)} 버티기`;
-  $('level-down').disabled = level <= 1;
-  $('level-up').disabled = level >= Math.max(unlocked, Number(query.get('level')) || 1);
+function showTitle() {
+  newGame();
+  game.nextInfection = Infinity; // 배경에서는 아직 평화롭게 야근 중
+  $('title-best').textContent = best > 0 ? `최고 기록: 레벨 ${best}` : '';
+  sound.suspend();
   show('title');
 }
 
-function startLevel(target) {
-  loadLevel(target);
+function start() {
+  newGame();
   show('playing');
+  sound.start();
   enterFullscreen();
-  if (level > 1) {
-    const top = game.floors.length - 1;
-    feed(`${top + 1}층 ${roomName(top)} 증축 완료`, 'good');
-  }
+  banner(`레벨 ${game.params.level}`, `${minutes(game.params.duration)} 동안 버티세요`);
 }
 
 function showResult() {
-  const { result, reason } = game.over;
-  const clear = result === 'clear';
-  $('result-title').textContent = clear ? '생존 성공' : '게임 오버';
+  const { reason } = game.over;
+  const { level } = game.params;
+  const isRecord = saveBest(level);
+  $('result-level').textContent = `레벨 ${level}`;
   $('result-reason').textContent = {
-    time: `${minutes(game.params.duration)} 동안 회사를 지켰습니다.`,
     wiped: '야근하던 직원이 모두 사라졌습니다.',
     mistakes: `사람을 ${RULES.mistakesToLose}명 쐈습니다.`,
   }[reason];
   const stats = [
-    ['생존 직원', staffAlive(game)],
+    ['버틴 시간', minutes(game.totalTime)],
+    ['쌓은 층', `${game.floors.length}층`],
     ['괴물 처치', game.kills],
     ['셔터 처치', game.shutterKills],
-    ['오사', game.mistakes],
   ];
   $('result-stats').replaceChildren(
     ...stats.map(([name, value]) => {
@@ -122,10 +125,7 @@ function showResult() {
       return cell;
     }),
   );
-  const nextFloor = game.floors.length;
-  $('result-build').textContent = clear ? `다음 근무: ${nextFloor + 1}층에 ${roomName(nextFloor)} 증축` : '';
-  $('result-next').textContent = clear ? `레벨 ${level + 1} 시작` : '다시 도전';
-  if (clear) saveUnlocked(level + 1);
+  $('result-best').textContent = isRecord ? '최고 기록 갱신' : `최고 기록: 레벨 ${best}`;
   show('result');
   // 연사하던 클릭이 결과 화면 버튼을 누르지 않게 잠깐 잠근다.
   const buttons = $('screen').querySelectorAll('[data-screen="result"] button');
@@ -142,8 +142,8 @@ function setText(el, value) {
 function updateHud() {
   const left = Math.ceil(timeLeft(game) - 1e-6);
   setText($('hud-time'), minutes(left));
-  $('hud-time').classList.toggle('urgent', left <= 10);
-  setText($('hud-level'), level);
+  $('hud-time').classList.toggle('urgent', left <= 15 && game.phase === 'play');
+  setText($('hud-level'), game.params.level);
   setText($('hud-alive'), staffAlive(game));
   setText($('hud-kills'), game.kills);
 
@@ -178,15 +178,49 @@ function feed(message, tone = '') {
   while (list.children.length > 4) list.firstChild.remove();
 }
 
+function banner(title, detail) {
+  const box = document.createElement('div');
+  const strong = document.createElement('strong');
+  const span = document.createElement('span');
+  strong.textContent = title;
+  span.textContent = detail;
+  box.append(strong, span);
+  box.addEventListener('animationend', () => box.remove());
+  $('banner').replaceChildren(box);
+}
+
 function announce(event) {
   const floor = `${event.floor + 1}층`;
-  if (event.type === 'shot' && event.kind === 'human') feed(`사람을 쐈습니다 (${game.mistakes}/${RULES.mistakesToLose})`, 'bad');
-  if (event.type === 'charge') feed(`${floor} 괴물이 폭주하려 합니다`, 'bad');
-  if (event.type === 'blast' && event.victims > 0) feed(`${floor} 폭주: 직원 ${event.victims}명 사망`, 'bad');
-  if (event.type === 'devastated' && event.culprit !== null) feed(`${floor} 초토화: 마지막 직원을 죽인 괴물을 잡으세요`, 'bad');
-  if (event.type === 'shutterClosed' && event.trapped > 0) feed(`${floor} 셔터로 괴물 ${event.trapped}마리 처치`, 'good');
-  else if (event.type === 'shutterDown') feed(`${floor} 셔터 내려감`);
-  if (event.type === 'restored') feed(`${floor} 복구: 새 직원 ${event.count}명 출근`, 'good');
+  switch (event.type) {
+    case 'shot':
+      if (event.kind === 'human') feed(`사람을 쐈습니다 (${game.mistakes}/${RULES.mistakesToLose})`, 'bad');
+      break;
+    case 'charge':
+      feed(`${floor} 괴물이 폭주하려 합니다`, 'bad');
+      break;
+    case 'blast':
+      if (event.victims > 0) feed(`${floor} 폭주: 직원 ${event.victims}명 사망`, 'bad');
+      break;
+    case 'devastated':
+      if (event.culprit !== null) feed(`${floor} 초토화: 마지막 직원을 죽인 괴물을 잡으세요`, 'bad');
+      break;
+    case 'shutterClosed':
+      if (event.trapped > 0) feed(`${floor} 셔터로 괴물 ${event.trapped}마리 처치`, 'good');
+      break;
+    case 'restored':
+      feed(`${floor} 복구: 새 직원 ${event.count}명 출근`, 'good');
+      break;
+    case 'over':
+      $('hud-feed').replaceChildren();
+      $('banner').replaceChildren();
+      break;
+    case 'levelUp':
+      camera.floors = game.floors.length;
+      camera.target = event.floor;
+      $('hud-feed').replaceChildren();
+      banner(`레벨 ${event.level}`, `${event.floor + 1}층 ${roomName(event.floor)} 증축 · ${minutes(game.params.duration)} 버티기`);
+      break;
+  }
 }
 
 // ───────────── 입력 ─────────────
@@ -198,11 +232,14 @@ function enterFullscreen() {
 }
 
 function pause() {
-  if (screen === 'playing') show('pause');
+  if (screen !== 'playing') return;
+  sound.suspend();
+  show('pause');
 }
 
 function resume() {
   show('playing');
+  sound.resume();
   if (wantsFullscreen) enterFullscreen();
 }
 
@@ -220,7 +257,7 @@ addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (screen === 'playing' || screen === 'title') camera.wheel(wheelNotches(e), performance.now() / 1000);
+    if (screen === 'playing') camera.wheel(wheelNotches(e), performance.now() / 1000);
   },
   { passive: false },
 );
@@ -228,7 +265,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (screen !== 'playing' || e.button !== 0) return;
   pointer.x = e.clientX;
   pointer.y = e.clientY;
-  const target = screenToWorld(view, camera.position, e.clientX, e.clientY);
+  // 화면이 흔들린 만큼 되돌려, 흔들리는 중에도 보이는 곳에 맞는다
+  const { x, y } = director.offset;
+  const target = screenToWorld(view, camera.position, e.clientX - x * view.scale, e.clientY - y * view.scale);
   shoot(game, target.x, target.y);
 });
 addEventListener('keydown', (e) => {
@@ -236,6 +275,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     if (screen === 'playing') pause();
     else if (screen === 'pause') resume();
+  } else if (e.code === 'KeyM') {
+    feed(sound.toggleMute() ? '소리 끔' : '소리 켬');
   } else if (e.code === 'KeyF') {
     if (document.fullscreenElement) {
       wantsFullscreen = false;
@@ -243,47 +284,49 @@ addEventListener('keydown', (e) => {
     } else enterFullscreen();
   }
 });
-$('start').addEventListener('click', () => startLevel(level));
-$('level-down').addEventListener('click', () => showTitle(level - 1));
-$('level-up').addEventListener('click', () => showTitle(level + 1));
+$('start').addEventListener('click', start);
 $('resume').addEventListener('click', resume);
-$('pause-quit').addEventListener('click', () => showTitle());
-$('result-next').addEventListener('click', () => startLevel(game.over.result === 'clear' ? level + 1 : level));
-$('result-quit').addEventListener('click', () => showTitle(Math.min(level, unlocked)));
+$('pause-quit').addEventListener('click', showTitle);
+$('result-again').addEventListener('click', start);
+$('result-quit').addEventListener('click', showTitle);
 
 // ───────────── 루프 ─────────────
 
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (screen !== 'pause') {
-    clock += dt;
-    camera.update(dt);
-    effects.update(dt);
-  }
   if (screen === 'playing' || screen === 'title') {
     debt += dt;
     while (debt >= TICK) {
       step(game, TICK);
       debt -= TICK;
     }
-    if (screen === 'title' && game.over) showTitle();
+    if (screen === 'title' && game.params.level > 1) showTitle();
   }
-  for (const event of game.events) {
-    effects.add(event);
-    if (screen === 'playing') announce(event);
+  const events = game.events.splice(0);
+  for (const event of events) {
+    if (screen !== 'playing') continue;
+    director.event(event, game, camera.position);
+    announce(event);
   }
-  game.events.length = 0;
+  if (screen !== 'pause' && screen !== 'result') {
+    clock += dt;
+    camera.update(dt);
+    director.update(dt, game, camera.position);
+  }
 
   if (screen === 'playing' && game.over) {
-    endingLeft = 0.9; // 마지막 장면을 잠깐 보여준 뒤 결과로
+    endingLeft = game.over.reason === 'wiped' ? 1.5 : 1.1; // 마지막 장면을 보여준 뒤 결과로
     show('ending');
   } else if (screen === 'ending') {
     endingLeft -= dt;
-    if (endingLeft <= 0) showResult();
+    if (endingLeft <= 0) {
+      director.scare = null;
+      showResult();
+    }
   }
   if (screen !== 'title') updateHud();
-  render(ctx, { view, dpr, game, camera: camera.position, effects, time: clock, pointer: screen === 'playing' ? pointer : null });
+  render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? pointer : null });
   requestAnimationFrame(frame);
 }
 
@@ -291,11 +334,19 @@ resize();
 showTitle();
 requestAnimationFrame(frame);
 
-if (query.has('debug')) {
+if (debug) {
   globalThis.__game = {
     get state() { return game; },
     get camera() { return camera; },
     get view() { return view; },
     get screen() { return screen; },
+    director,
+    // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
+    locate(id, part = 'body') {
+      const a = game.actors.find((b) => b.id === id);
+      const spot = partCenter(a, part);
+      const { px, py } = worldToScreen(view, camera.position, spot.x, spot.y);
+      return { x: px + director.offset.x * view.scale, y: py + director.offset.y * view.scale };
+    },
   };
 }

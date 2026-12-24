@@ -22,20 +22,17 @@
     </div>
     <ol class="panel right" id="hud-floors" aria-label="층 표시"></ol>
     <ul id="hud-feed" aria-live="polite"></ul>
+    <div id="banner" aria-live="polite"></div>
   </div>
 
   <div id="screen">
     <section data-screen="title">
       <h1>야근 저격수</h1>
-      <p>야근에 지친 직원이 한 명씩 괴물로 변합니다.<br>건너편 옥상에서 지켜보다가, 괴물만 쏘세요.</p>
-      <div class="level-pick">
-        <button type="button" id="level-down" aria-label="이전 레벨">◀</button>
-        <div><strong id="title-level"></strong><span id="title-info"></span></div>
-        <button type="button" id="level-up" aria-label="다음 레벨">▶</button>
-      </div>
+      <p>야근에 지친 직원이 한 명씩 괴물로 변합니다.<br>버틸수록 층이 쌓입니다. 리타이어할 때까지 막아내세요.</p>
+      <p class="record" id="title-best"></p>
       <button type="button" class="primary" id="start">근무 시작</button>
       <ul class="keys">
-        <li><b>휠</b> 층 이동</li><li><b>좌클릭</b> 발사</li><li><b>ESC</b> 일시정지</li><li><b>F</b> 전체화면</li>
+        <li><b>휠</b> 층 이동</li><li><b>좌클릭</b> 발사 (머리가 급소)</li><li><b>ESC</b> 일시정지</li><li><b>F</b> 전체화면</li><li><b>M</b> 소리</li>
       </ul>
     </section>
     <section data-screen="pause" hidden>
@@ -44,11 +41,12 @@
       <button type="button" id="pause-quit">처음으로</button>
     </section>
     <section data-screen="result" hidden>
-      <h2 id="result-title"></h2>
+      <h2>리타이어</h2>
+      <p class="reached" id="result-level"></p>
       <p id="result-reason"></p>
       <dl id="result-stats"></dl>
-      <p class="build" id="result-build"></p>
-      <button type="button" class="primary" id="result-next"></button>
+      <p class="record" id="result-best"></p>
+      <button type="button" class="primary" id="result-again">레벨 1부터 다시</button>
       <button type="button" id="result-quit">처음으로</button>
     </section>
   </div>

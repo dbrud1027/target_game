@@ -1,5 +1,5 @@
 import { TICK } from '../../public/src/config.js';
-import { BODY, footY } from '../../public/src/geometry.js';
+import { partCenter } from '../../public/src/geometry.js';
 import { createGame, shoot, step } from '../../public/src/sim.js';
 
 // 새 감염이 일어나지 않는 판. 상황을 직접 만들어 규칙만 확인할 때 쓴다.
@@ -32,7 +32,7 @@ export function turn(s, human, hp = 1) {
   human.infection = { t: 0, total: 0.001 };
   step(s, TICK);
   if (human.type !== 'monster') throw new Error('변하지 않음');
-  human.hp = human.maxHp = hp;
+  Object.assign(human, { hp, maxHp: hp, grow: 1 });
   return human;
 }
 
@@ -44,4 +44,8 @@ export function keepOnly(s, floor, count) {
   return keep;
 }
 
-export const aimAt = (s, a) => shoot(s, a.x + a.shake, footY(a) + BODY[a.type].h / 2);
+// 괴물은 앞에 선 직원에게 가리지 않는 머리를 기본으로 겨눈다.
+export function aimAt(s, a, part = a.type === 'monster' ? 'head' : 'body') {
+  const { x, y } = partCenter(a, part);
+  return shoot(s, x, y);
+}

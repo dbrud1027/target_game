@@ -1,13 +1,19 @@
 // 게임 규칙. 화면과 시계를 모르며, 같은 레벨·시드·입력이면 항상 같은 결과를 낸다.
 import { FLOOR, HUMAN, MONSTER, ROOMS, RULES, SHUTTER, SKILL, TICK, levelParams } from './config.js';
-import { actorAt, footY, shutterCovers } from './geometry.js';
+import { footY, hitAt, shutterCovers } from './geometry.js';
 import { between, intBetween, pickOne, random } from './rng.js';
 
-export function createGame({ level = 1, seed = 1, params = levelParams(level) } = {}) {
+// 한 번의 도전. 레벨 1부터 시작해 버틸 때마다 층이 쌓이며 리타이어할 때까지 이어진다.
+// tune 은 레벨 → 수치 함수로, 밸런스 실험 때만 바꿔 끼운다.
+export function createGame({ level = 1, seed = 1, tune = levelParams } = {}) {
   const s = {
-    params,
+    tune,
+    params: tune(level),
     rng: seed | 0,
-    time: 0,
+    phase: 'play', // play | build(새 층이 쌓이는 중)
+    buildLeft: 0,
+    time: 0, // 이번 레벨에서 버틴 시간
+    totalTime: 0,
     nextId: 1,
     nextInfection: 0,
     floors: [],
@@ -16,28 +22,32 @@ export function createGame({ level = 1, seed = 1, params = levelParams(level) } 
     shots: 0,
     kills: 0,
     shutterKills: 0,
-    mistakes: 0,
-    over: null, // { result: 'clear' | 'fail', reason: 'time' | 'mistakes' | 'wiped' }
+    mistakes: 0, // 이번 레벨의 오사
+    over: null, // 리타이어 이유: { reason: 'mistakes' | 'wiped' }
     events: [], // 화면 연출용. 그리는 쪽이 읽고 비운다
   };
   s.nextInfection = s.params.firstInfection;
 
-  for (let i = 0; i < s.params.floors; i++) {
-    s.floors.push({
-      index: i,
-      room: i % ROOMS.length,
-      status: 'open', // open → closing → closed → opening → open
-      cover: 0, // 셔터가 가린 비율
-      timer: 0,
-      devastated: false,
-      culprit: null, // 마지막 직원을 죽인 괴물의 id
-      lastKiller: null,
-    });
-    const spots = shuffled(s, ROOMS[i % ROOMS.length].spots);
-    const staff = intBetween(s, RULES.staffMin, RULES.staffMax);
-    for (let n = 0; n < staff; n++) addHuman(s, i, spots[n]);
-  }
+  while (s.floors.length < s.params.floors) addFloor(s);
   return s;
+}
+
+function addFloor(s) {
+  const index = s.floors.length;
+  const room = index % ROOMS.length;
+  s.floors.push({
+    index,
+    room,
+    status: 'open', // open → closing → closed → opening → open
+    cover: 0, // 셔터가 가린 비율
+    timer: 0,
+    devastated: false,
+    culprit: null, // 마지막 직원을 죽인 괴물의 id
+    lastKiller: null,
+  });
+  const spots = shuffled(s, ROOMS[room].spots);
+  const staff = intBetween(s, RULES.staffMin, RULES.staffMax);
+  for (let n = 0; n < staff; n++) addHuman(s, index, spots[n]);
 }
 
 function shuffled(s, list) {
@@ -57,12 +67,15 @@ function addHuman(s, floor, x, grace = 0) {
     x,
     lane: intBetween(s, 0, 2),
     dir: random(s) < 0.5 ? -1 : 1,
-    state: 'work', // work | walk | talk | grabbed | convulse
+    state: 'work', // work | walk | talk | flee | grabbed | convulse
     timer: between(s, HUMAN.workTime) * random(s),
     goal: null,
     partner: null,
     infection: null, // { t, total }
     grace,
+    calm: 0,
+    bolt: 0, // 구석에서 튀어 나가는 남은 시간(부호는 방향)
+    lift: 0, // 괴물에게 들려 올라간 높이
     shake: 0,
     climb: null,
   };
@@ -86,8 +99,14 @@ const isOpen = (s, floor) => s.floors[floor]?.status === 'open';
 
 export function step(s, dt = TICK) {
   if (s.over) return;
-  s.time += dt;
-  updateInfections(s, dt);
+  if (s.phase === 'build') {
+    s.buildLeft -= dt;
+    if (s.buildLeft <= 0) s.phase = 'play';
+  } else {
+    s.time += dt;
+    s.totalTime += dt;
+    updateInfections(s, dt);
+  }
   for (const a of [...s.actors]) {
     if (!s.actors.includes(a)) continue; // 이번 틱에 앞서 죽은 경우
     if (a.type === 'human') updateHuman(s, a, dt);
@@ -99,14 +118,33 @@ export function step(s, dt = TICK) {
 
 function checkOver(s) {
   if (s.over) return;
-  if (s.mistakes >= RULES.mistakesToLose) finish(s, 'fail', 'mistakes');
-  else if (staffAlive(s) === 0) finish(s, 'fail', 'wiped');
-  else if (s.time >= s.params.duration) finish(s, 'clear', 'time');
+  if (s.mistakes >= RULES.mistakesToLose) finish(s, 'mistakes');
+  else if (staffAlive(s) === 0) finish(s, 'wiped');
+  else if (s.time >= s.params.duration) nextLevel(s);
 }
 
-function finish(s, result, reason) {
-  s.over = { result, reason };
+function finish(s, reason) {
+  s.over = { reason };
   emit(s, 'over', s.over);
+}
+
+// 버텨 냈다. 남은 괴물은 사라지고, 살아남은 직원은 그대로 이어지며, 새 층이 맨 위에 쌓인다.
+function nextLevel(s) {
+  for (const m of s.actors.filter((a) => a.type === 'monster')) removeActor(s, m, 'dawn');
+  s.corpses = [];
+  for (const a of s.actors) {
+    leaveTalk(s, a);
+    Object.assign(a, { infection: null, state: 'work', timer: random(s) * 3, goal: null, shake: 0, lift: 0, bolt: 0 });
+  }
+  for (const f of s.floors) {
+    Object.assign(f, { status: 'open', cover: 0, timer: 0, devastated: false, culprit: null, lastKiller: null });
+    const missing = intBetween(s, RULES.staffMin, RULES.staffMax) - s.actors.filter((a) => a.floor === f.index).length;
+    for (let i = 0; i < missing; i++) chooseTask(s, addHuman(s, f.index, FLOOR.stairX + i * 14));
+  }
+  s.params = s.tune(s.params.level + 1);
+  while (s.floors.length < s.params.floors) addFloor(s);
+  Object.assign(s, { phase: 'build', buildLeft: RULES.buildTime, time: 0, mistakes: 0, nextInfection: s.params.firstInfection });
+  emit(s, 'levelUp', { level: s.params.level, floor: s.floors.length - 1 });
 }
 
 // ───────────── 감염 ─────────────
@@ -114,7 +152,9 @@ function finish(s, result, reason) {
 function updateInfections(s, dt) {
   s.nextInfection -= dt;
   if (s.nextInfection > 0) return;
-  s.nextInfection += between(s, s.params.infectEvery);
+  const [early, late] = s.params.rush;
+  const pace = early + (late - early) * Math.min(1, s.time / s.params.duration);
+  s.nextInfection += between(s, s.params.infectEvery) * pace;
   const healthy = s.actors.filter(isHealthy);
   // 건물에 남은 마지막 한 명까지 감염시키면 막을 방법이 없으므로 제외한다.
   if (healthy.length <= 1) return;
@@ -131,14 +171,19 @@ function transform(s, a) {
     type: 'monster',
     home: a.floor,
     state: 'rest',
-    timer: 0.6,
+    timer: MONSTER.growTime + 0.1,
+    grow: 0.3,
+    sway: 0, // 머리가 좌우·위아래로 흔들리는 정도
+    bob: 0,
+    flinch: 0,
+    lift: 0,
     target: null,
     dest: null,
     infection: null,
     goal: null,
     shake: 0,
     kills: 0,
-    maxHp: rollHp(s),
+    maxHp: intBetween(s, s.params.hp[0], s.params.hp[1]),
     cooldown: s.params.skillCooldown ? between(s, s.params.skillCooldown) * 0.5 : Infinity,
     area: null, // 폭주를 모으는 동안 휩쓸 범위 { left, right }
   });
@@ -146,12 +191,6 @@ function transform(s, a) {
   emit(s, 'transform', { id: a.id, floor: a.floor, x: a.x, y: footY(a) });
   s.floors[a.floor].lastKiller = a.id;
   checkDevastated(s, a.floor);
-}
-
-function rollHp(s) {
-  const [one, two] = s.params.hpChance;
-  const roll = random(s);
-  return roll < one ? 1 : roll < one + two ? 2 : 3;
 }
 
 // ───────────── 직원 ─────────────
@@ -173,7 +212,14 @@ function updateHuman(s, a, dt) {
     }
   }
 
+  const threat = isHealthy(a) && a.state !== 'grabbed' ? nearestMonster(s, a) : null;
+  if (threat) return flee(s, a, threat, dt);
+
   switch (a.state) {
+    case 'flee':
+      a.calm -= dt;
+      if (a.calm <= 0) chooseTask(s, a);
+      break;
     case 'work':
       a.timer -= dt;
       if (a.timer <= 0) chooseTask(s, a);
@@ -189,6 +235,37 @@ function updateHuman(s, a, dt) {
       if (walkTo(a, a.goal.x, HUMAN.speed, dt)) arrive(s, a);
       break;
   }
+}
+
+function nearestMonster(s, a) {
+  let nearest = null;
+  for (const m of s.actors) {
+    if (m.type !== 'monster' || m.floor !== a.floor || m.state === 'doomed') continue;
+    if (!nearest || Math.abs(m.x - a.x) < Math.abs(nearest.x - a.x)) nearest = m;
+  }
+  return nearest;
+}
+
+// 괴물 반대쪽으로 달아난다. 구석에 몰리면 떨다가 괴물 앞을 가로질러 뛰기도 한다.
+function flee(s, a, m, dt) {
+  if (a.state !== 'flee') {
+    leaveTalk(s, a);
+    Object.assign(a, { state: 'flee', goal: null, bolt: 0 });
+  }
+  a.calm = HUMAN.calmTime;
+  // 폭주 범위 안에서는 공포로 얼어붙는다. 살리려면 터지기 전에 처치해야 한다.
+  if (s.actors.some((b) => b.area && b.floor === a.floor && a.x >= b.area.left && a.x <= b.area.right)) return;
+  const away = a.x >= m.x ? 1 : -1;
+  const wall = away > 0 ? FLOOR.roomRight : FLOOR.roomLeft;
+  if (a.bolt === 0 && Math.abs(wall - a.x) < 6 && random(s) < HUMAN.boltChance * dt) a.bolt = -away * 1.5;
+  const direction = a.bolt === 0 ? away : Math.sign(a.bolt);
+  if (a.bolt !== 0) {
+    const left = Math.abs(a.bolt) - dt;
+    a.bolt = left > 0 ? left * direction : 0;
+  }
+  const x = clampRoom(a.x + direction * HUMAN.fleeSpeed * dt);
+  if (x !== a.x) a.dir = direction;
+  a.x = x;
 }
 
 // 목표에 닿으면 true
@@ -253,6 +330,15 @@ function leaveTalk(s, a) {
 
 function updateMonster(s, m, dt) {
   m.cooldown -= dt;
+  m.grow = Math.min(1, m.grow + (dt * 0.7) / MONSTER.growTime);
+  m.sway = wave(s.time * 0.9 + m.id * 0.37) * 8;
+  m.bob = wave(s.time * 2.3 + m.id * 0.61) * 2;
+  if (m.state !== 'doomed') m.shake = 0;
+  if (m.flinch > 0) {
+    m.flinch -= dt;
+    m.shake = Math.floor(s.time * 40) % 2 ? 2 : -2;
+    if (m.state !== 'charge') return; // 맞는 동안은 멈칫한다. 폭주는 처치해야만 끊긴다
+  }
   switch (m.state) {
     case 'rest':
       m.timer -= dt;
@@ -289,6 +375,9 @@ function updateMonster(s, m, dt) {
       break;
   }
 }
+
+// -1 과 1 사이를 오가는 삼각파. 1마다 한 번 왕복한다
+const wave = (t) => Math.abs((t % 1) * 4 - 2) - 1;
 
 const randomRoomX = (s) => between(s, [FLOOR.roomLeft, FLOOR.roomRight]);
 
@@ -329,7 +418,7 @@ function hunt(s, m, dt) {
   const gap = nearest.x - m.x;
   if (Math.abs(gap) <= MONSTER.reach) {
     m.state = 'attack';
-    m.timer = MONSTER.attackTime;
+    m.timer = s.params.attackTime;
     m.target = nearest.id;
     m.dir = gap >= 0 ? 1 : -1;
     leaveTalk(s, nearest);
@@ -348,6 +437,7 @@ function attack(s, m, dt) {
     return decide(s, m);
   }
   m.timer -= dt;
+  victim.lift = Math.min(30, victim.lift + 160 * dt);
   if (m.timer > 0) return;
   m.target = null;
   m.kills++;
@@ -427,6 +517,7 @@ function killMonster(s, m, cause) {
   // 붙잡힌 직원은 다른 괴물이 붙잡고 있지 않으면 풀려난다.
   if (victim?.state === 'grabbed' && !s.actors.some((b) => b.target === victim.id)) {
     victim.state = 'work';
+    victim.lift = 0;
     victim.timer = 1.5;
     emit(s, 'rescue', { floor: victim.floor, x: victim.x, y: footY(victim) });
   }
@@ -488,28 +579,33 @@ function updateShutter(s, f, dt) {
 
 // 월드 좌표 (x, y) 를 쏜다. 결과: monster(처치) | hurt(체력만 깎임) | infected | human | shutter | miss
 export function shoot(s, x, y) {
-  if (s.over) return null;
+  if (s.over || s.phase === 'build') return null;
   s.shots++;
-  const kind = resolveShot(s, x, y);
-  emit(s, 'shot', { kind, x, y });
+  const { kind, part = null } = resolveShot(s, x, y);
+  emit(s, 'shot', { kind, part, x, y });
   checkOver(s);
   return kind;
 }
 
 function resolveShot(s, x, y) {
-  if (shutterCovers(s.floors, x, y)) return 'shutter';
-  const a = actorAt(s.actors, x, y);
-  if (!a) return 'miss';
+  if (shutterCovers(s.floors, x, y)) return { kind: 'shutter' };
+  const hit = hitAt(s.actors, x, y);
+  if (!hit) return { kind: 'miss' };
+  const { actor: a, part } = hit;
   if (a.type === 'monster') {
-    a.hp--;
-    if (a.hp > 0) return 'hurt';
+    a.hp -= part === 'head' ? MONSTER.headDamage : MONSTER.bodyDamage;
+    if (a.hp > 0) {
+      a.flinch = MONSTER.flinchTime;
+      if (!a.climb) a.x = clampRoom(a.x + (x > a.x ? -1 : 1) * MONSTER.knockback);
+      return { kind: 'hurt', part };
+    }
     killMonster(s, a, 'shot');
-    return 'monster';
+    return { kind: 'monster', part };
   }
   const infected = Boolean(a.infection);
   if (infected) s.kills++;
   else s.mistakes++;
   removeActor(s, a, 'shot');
   checkDevastated(s, a.floor);
-  return infected ? 'infected' : 'human';
+  return { kind: infected ? 'infected' : 'human' };
 }

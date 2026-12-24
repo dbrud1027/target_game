@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FLOOR, ROOMS, SHUTTER, TICK, levelParams } from '../../public/src/config.js';
+import { FLOOR, MONSTER, ROOMS, RULES, SHUTTER, TICK, levelParams } from '../../public/src/config.js';
+import { BODY, bodyParts, partCenter } from '../../public/src/geometry.js';
 import { createGame, shoot, staffAlive, step } from '../../public/src/sim.js';
+import { SKILLS, play } from '../../scripts/bot.mjs';
 import { advance, aimAt, humansOn, keepOnly, monsters, quietGame, turn, until } from './helpers.mjs';
 
 test('건물은 3층에서 시작해 레벨마다 한 층씩 늘고, 시설 7종이 순서대로 붙는다', () => {
@@ -67,7 +69,7 @@ test('무작위 직원이 한 명씩 증상을 보이다가 괴물로 변한다'
   assert.ok(firstVictims.size > 5, '매번 같은 직원이 아니다');
 });
 
-test('괴물은 한 발에 죽고, 오사로 세지 않는다', () => {
+test('괴물을 처치해도 오사로 세지 않는다', () => {
   const s = quietGame();
   const m = turn(s, humansOn(s, 1)[0]);
   assert.equal(aimAt(s, m), 'monster');
@@ -75,39 +77,80 @@ test('괴물은 한 발에 죽고, 오사로 세지 않는다', () => {
   assert.deepEqual([s.kills, s.mistakes], [1, 0]);
 });
 
-test('체력이 여러 칸인 괴물은 그만큼 맞아야 죽는다', () => {
+test('괴물은 천장에 닿을 만큼 크고, 사람 크기에서 순식간에 부풀어 오른다', () => {
   const s = quietGame();
-  const m = turn(s, humansOn(s, 1)[0], 3);
-  assert.equal(aimAt(s, m), 'hurt');
-  assert.equal(aimAt(s, m), 'hurt');
+  const a = humansOn(s, 1)[0];
+  a.infection = { t: 0, total: 0.001 };
+  step(s, TICK);
+  const height = () => Math.max(...bodyParts(a).map((p) => p.y + p.h));
+  assert.ok(height() < BODY.human.h * 1.5);
+  advance(s, 1);
+  const room = FLOOR.h - FLOOR.base;
+  assert.ok(height() >= room * 0.8 && height() <= room, `키 ${height()} / 천장 ${room}`);
+});
+
+test('머리는 급소라 몸통보다 세 배 아프다', () => {
+  const s = quietGame();
+  const m = turn(s, humansOn(s, 1)[0], 7);
+  s.actors = s.actors.filter((a) => a === m || a.floor !== 1);
+  assert.equal(aimAt(s, m, 'body'), 'hurt');
+  assert.equal(m.hp, 6);
+  assert.equal(aimAt(s, m, 'head'), 'hurt');
+  assert.equal(m.hp, 3);
   assert.equal(s.kills, 0);
-  assert.equal(aimAt(s, m), 'monster');
+  assert.equal(aimAt(s, m, 'head'), 'monster');
   assert.equal(s.kills, 1);
 });
 
-test('레벨 1~2는 체력 1뿐이고, 레벨이 오르면 2칸, 3칸짜리가 차례로 나온다', () => {
-  const kinds = (level) => {
-    const seen = new Set();
-    for (let seed = 1; seed <= 60; seed++) {
-      const s = createGame({ level, seed });
-      s.nextInfection = Infinity;
-      s.actors[0].infection = { t: 0, total: 0.001 };
-      step(s, TICK);
-      seen.add(s.actors[0].maxHp);
-    }
-    return [...seen].sort();
-  };
-  assert.deepEqual([1, 2, 4, 12].map(kinds), [[1], [1], [1, 2], [1, 2, 3]]);
-  for (let level = 1; level <= 40; level++) {
-    const { hpChance } = levelParams(level);
-    assert.ok(hpChance.every((p) => p >= 0) && Math.abs(hpChance.reduce((a, b) => a + b) - 1) < 1e-9);
+test('맞은 괴물은 멈칫하고 뒤로 밀린다', () => {
+  const s = quietGame();
+  const m = turn(s, humansOn(s, 1)[0], 9);
+  m.x = 300;
+  const { x: headX, y } = partCenter(m, 'head');
+  shoot(s, headX, y);
+  assert.equal(Math.sign(m.x - 300), headX > 300 ? -1 : 1, '맞은 반대쪽으로 밀린다');
+  assert.ok(m.flinch > 0);
+  const { x } = m;
+  advance(s, MONSTER.flinchTime / 2);
+  assert.equal(m.x, x);
+});
+
+test('레벨이 오를수록 증상에서 괴물화까지 짧아지고, 괴물은 빠르고 튼튼해진다', () => {
+  for (let level = 1; level < 30; level++) {
+    const now = levelParams(level);
+    const next = levelParams(level + 1);
+    assert.ok(next.symptomTime[0] < now.symptomTime[0] && next.symptomTime[1] < now.symptomTime[1]);
+    assert.ok(next.monsterSpeed > now.monsterSpeed && next.hp[1] >= now.hp[1] && next.attackTime < now.attackTime);
+    assert.ok(next.symptomTime[0] > 0.5 && now.hp[0] >= 1);
   }
+  const wait = (level) => {
+    let total = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createGame({ level, seed });
+      until(s, () => monsters(s).length > 0);
+      total += s.time - s.params.firstInfection;
+    }
+    return total / 20;
+  };
+  assert.ok(wait(10) < wait(1) * 0.65, '실제로도 훨씬 빨리 변한다');
+});
+
+test('괴물이 나타난 층의 직원은 도망치고, 처치하면 다시 일한다', () => {
+  const s = quietGame();
+  const m = turn(s, humansOn(s, 1)[0]);
+  advance(s, 0.3);
+  const others = humansOn(s, 1);
+  assert.ok(others.every((a) => a.state === 'flee' || a.state === 'grabbed'));
+  assert.ok(humansOn(s, 0).every((a) => a.state !== 'flee'), '다른 층은 모른다');
+  aimAt(s, m);
+  advance(s, 2);
+  assert.ok(others.every((a) => a.state !== 'flee' && a.lift === 0));
 });
 
 // 폭주를 막 시작한 괴물이 있는 상황
 function chargingGame() {
   const s = quietGame(4, 2);
-  const m = turn(s, humansOn(s, 1)[0], 2);
+  const m = turn(s, humansOn(s, 1)[0], 4);
   m.cooldown = 0;
   assert.ok(until(s, () => m.state === 'charge', 5));
   return { s, m };
@@ -118,11 +161,13 @@ test('폭주는 층의 절반 이상을 덮고, 그 안의 직원을 한꺼번�
   const { left, right } = m.area;
   assert.ok(right - left >= (FLOOR.roomRight - FLOOR.roomLeft) / 2);
   assert.ok(m.x >= left && m.x <= right && left >= FLOOR.roomLeft && right <= FLOOR.roomRight + 1e-9);
+  const caught = humansOn(s, 1).filter((a) => a.x >= left && a.x <= right);
   assert.ok(until(s, () => m.state !== 'charge' || m.timer <= TICK * 1.5));
-  const inside = humansOn(s, 1).filter((a) => a.x >= left + 1 && a.x <= right - 1);
-  const outside = humansOn(s, 1).filter((a) => a.x < left - 1 || a.x > right + 1);
+  const inside = humansOn(s, 1).filter((a) => a.x >= left + 3 && a.x <= right - 3);
+  assert.ok(caught.length >= 3 && caught.every((a) => a.x >= left && a.x <= right), '범위 안의 직원은 얼어붙어 달아나지 못한다');
+  const outside = humansOn(s, 1).filter((a) => a.x < left - 3 || a.x > right + 3);
   advance(s, TICK * 3);
-  assert.ok(inside.length >= 2);
+  assert.ok(inside.length >= 3);
   assert.ok(inside.every((a) => !s.actors.includes(a)));
   assert.ok(outside.every((a) => s.actors.includes(a)));
   assert.equal(s.mistakes, 0);
@@ -138,7 +183,7 @@ test('폭주를 모으는 동안 처치하면 아무도 죽지 않는다', () =>
   assert.equal(staffAlive(s), before);
 });
 
-test('폭주는 레벨 4부터 쓴다', () => {
+test('폭주는 레벨 3부터 쓴다', () => {
   const blasts = (level) => {
     let count = 0;
     for (let seed = 1; seed <= 10; seed++) {
@@ -148,8 +193,8 @@ test('폭주는 레벨 4부터 쓴다', () => {
     }
     return count;
   };
-  assert.equal(blasts(3), 0);
-  assert.ok(blasts(4) > 0);
+  assert.equal(blasts(2), 0);
+  assert.ok(blasts(3) > 0);
 });
 
 test('증상을 보이는 직원을 쏘면 괴물 처치로 친다', () => {
@@ -167,7 +212,7 @@ test('사람을 2번 죽일 때까지는 계속되고 3번째에 게임 오버',
     assert.equal(aimAt(s, humansOn(s, i - 1)[0]), 'human');
     assert.equal(s.mistakes, i);
   }
-  assert.deepEqual(s.over, { result: 'fail', reason: 'mistakes' });
+  assert.deepEqual(s.over, { reason: 'mistakes' });
   assert.equal(shoot(s, 100, 30), null, '끝난 뒤에는 쏠 수 없다');
 });
 
@@ -300,26 +345,60 @@ test('셔터가 내려간 층은 총알이 막히고 괴물이 드나들지 못�
 test('모든 직원이 죽으면 시간이 남아도 게임 오버', () => {
   const s = createGame({ seed: 3 });
   advance(s, 70);
-  assert.deepEqual(s.over, { result: 'fail', reason: 'wiped' });
+  assert.deepEqual(s.over, { reason: 'wiped' });
   assert.ok(s.time < s.params.duration);
   assert.equal(staffAlive(s), 0);
 });
 
-test('직원이 남은 채 시간을 버티면 클리어', () => {
+test('버티면 멈추지 않고 이어진다: 새 층이 쌓이고, 살아남은 직원은 그대로, 남은 괴물은 사라진다', () => {
   const s = quietGame();
-  advance(s, 61);
-  assert.deepEqual(s.over, { result: 'clear', reason: 'time' });
+  keepOnly(s, 0, 2);
+  turn(s, humansOn(s, 1)[0]);
+  s.mistakes = 2;
+  s.time = s.params.duration - TICK / 2;
+  const survivors = s.actors.filter((a) => a.type === 'human').map((a) => [a.id, a.floor, a.x]);
+  step(s, TICK);
+  assert.equal(s.over, null);
+  assert.deepEqual([s.params.level, s.floors.length, s.phase, s.time, s.mistakes, s.kills], [2, 4, 'build', 0, 0, 0]);
+  assert.equal(monsters(s).length, 0);
+  for (const [id, floor, x] of survivors) {
+    const a = s.actors.find((b) => b.id === id);
+    assert.ok(a.floor === floor && Math.abs(a.x - x) < 2);
+  }
+  for (const f of s.floors) {
+    const count = humansOn(s, f.index).length;
+    assert.ok(count >= RULES.staffMin && count <= RULES.staffMax, `${f.index}층 ${count}명`);
+  }
+  assert.equal(shoot(s, 100, 40), null, '쌓이는 동안에는 쏴도 사람이 다치지 않는다');
+  const before = s.time;
+  advance(s, RULES.buildTime - 0.1);
+  assert.equal(s.time, before, '쌓이는 동안 시간은 흐르지 않는다');
+  advance(s, 0.5);
+  assert.equal(s.phase, 'play');
 });
 
-test('사람과 괴물이 겹치면 앞에 보이는 괴물이 맞는다', () => {
+test('셔터가 내려간 채로 레벨이 끝나도 다음 레벨은 정상으로 시작한다', () => {
+  const s = quietGame(3);
+  keepOnly(s, 2, 1);
+  aimAt(s, turn(s, humansOn(s, 2)[0]));
+  assert.ok(until(s, () => s.floors[2].status === 'closed'));
+  s.time = s.params.duration;
+  step(s, TICK);
+  assert.ok(s.floors.every((f) => f.status === 'open' && f.cover === 0 && !f.devastated));
+  assert.ok(humansOn(s, 2).length >= RULES.staffMin);
+});
+
+test('직원이 괴물 앞을 지나면 직원이 맞고, 머리를 노리면 안전하다', () => {
   const s = quietGame();
   const [a, b] = humansOn(s, 1);
   const m = turn(s, a);
   b.x = m.x;
-  b.lane = 0;
-  m.lane = 2;
-  assert.equal(aimAt(s, m), 'monster');
-  assert.equal(s.mistakes, 0);
+  const { x, y } = partCenter(b, 'body');
+  assert.equal(shoot(s, x, y), 'human');
+  const c = humansOn(s, 1)[0];
+  c.x = m.x;
+  assert.equal(aimAt(s, m, 'head'), 'monster');
+  assert.equal(s.mistakes, 1);
 });
 
 test('마지막 남은 건강한 직원은 감염되지 않아 막을 수 없는 패배가 없다', () => {
@@ -327,21 +406,27 @@ test('마지막 남은 건강한 직원은 감염되지 않아 막을 수 없는
   s.actors = [s.actors[0]];
   s.actors[0].partner = null;
   advance(s, 61);
-  assert.equal(s.over.result, 'clear');
+  assert.equal(s.params.level, 2);
 });
 
-test('어떤 상황에서도 값이 깨지지 않는다', () => {
-  for (const level of [1, 4, 9]) {
-    const s = createGame({ level, seed: level });
-    while (!s.over) {
-      step(s, TICK);
-      for (const a of s.actors) {
-        assert.ok(a.x >= 0 && a.x <= FLOOR.w && Number.isFinite(a.x));
-        assert.ok(s.floors[a.floor], '존재하는 층에 있다');
-        if (a.type === 'human') assert.equal(s.floors[a.floor].status, 'open', '셔터 안에 사람이 갇히지 않는다');
-        if (a.state === 'grabbed') assert.ok(s.actors.some((m) => m.target === a.id), '붙잡은 괴물이 있다');
-      }
-      s.events.length = 0;
-    }
-  }
+test('여러 레벨을 이어서 플레이해도 값이 깨지지 않는다', () => {
+  const highest = [3, 5, 9].map((seed) => {
+    const { state } = play({
+      seed,
+      level: seed,
+      lastLevel: seed + 3,
+      skill: SKILLS.숙련,
+      onTick(s) {
+        for (const a of s.actors) {
+          assert.ok(a.x >= 0 && a.x <= FLOOR.w && Number.isFinite(a.x));
+          assert.ok(s.floors[a.floor], '존재하는 층에 있다');
+          if (a.type === 'human') assert.equal(s.floors[a.floor].status, 'open', '셔터 안에 사람이 갇히지 않는다');
+          if (a.state === 'grabbed') assert.ok(s.actors.some((m) => m.target === a.id), '붙잡은 괴물이 있다');
+          else if (a.type === 'human') assert.equal(a.lift, 0, '붙잡히지 않은 직원은 바닥에 있다');
+        }
+      },
+    });
+    return state.params.level - seed;
+  });
+  assert.ok(Math.max(...highest) >= 1, '레벨 경계를 실제로 넘겼다');
 });

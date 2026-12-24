@@ -25,18 +25,9 @@ export async function openGame({ params = '', width = 1920, height = 1080 } = {}
       // 상황을 직접 만들 수 있게 새 감염을 멈춘다
       await page.evaluate(() => (__game.state.nextInfection = Infinity));
     },
-    // 지정한 층의 조건에 맞는 캐릭터를 화면에서 찾아 실제 마우스로 클릭한다
-    async clickActor(id) {
-      const spot = await page.evaluate((target) => {
-        const { state, camera, view } = __game;
-        const a = state.actors.find((b) => b.id === target);
-        const lane = 14 + a.lane * 4;
-        const worldY = a.floor * 180 + lane + 14;
-        return {
-          x: (a.x + (view.w - 540) / 2) * view.scale,
-          y: ((camera.position + 0.5) * 180 + 180 - worldY) * view.scale + view.top,
-        };
-      }, id);
+    // 캐릭터가 지금 화면에 보이는 자리를 실제 마우스로 클릭한다
+    async clickActor(id, part) {
+      const spot = await page.evaluate(([target, where]) => __game.locate(target, where), [id, part]);
       await page.mouse.click(spot.x, spot.y);
     },
     async close() {

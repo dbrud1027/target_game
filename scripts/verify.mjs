@@ -30,14 +30,15 @@ function fingerprint(level, seed) {
   const { state } = play({
     level,
     seed,
-    skill: SKILLS.보통,
+    lastLevel: level + 1,
+    skill: SKILLS.숙련,
     onTick(s) {
-      if (s.time < next && !s.over) return;
-      next = s.time + 1;
+      if (s.totalTime < next && !s.over) return;
+      next = s.totalTime + 1;
       hash.update(JSON.stringify({ ...s, events: undefined }));
     },
   });
-  return `${state.over.reason}@${state.time.toFixed(2)} 처치${state.kills} ${hash.digest('hex').slice(0, 16)}`;
+  return `레벨${state.params.level} ${state.over?.reason ?? '생존'} ${state.totalTime.toFixed(2)}초 처치${state.kills} ${hash.digest('hex').slice(0, 16)}`;
 }
 
 function reproduce() {

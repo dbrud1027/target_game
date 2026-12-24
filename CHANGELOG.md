@@ -2,6 +2,37 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 19:36 · 리타이어까지 이어지는 진행, 천장만 한 괴물, 공포 연출로 개편
+
+- 레벨 선택을 없애고 항상 레벨 1에서 시작, 버티면 새 층이 떨어져 쌓이며 끊김 없이 이어짐
+- 괴물 키를 천장까지 키우고 머리 급소·움찔·들어올리기 추가, 직원은 도망치고 비명을 지름
+- 레벨이 오를수록 증상에서 괴물화까지 짧아짐
+- 화면 흔들림, 전등 깜빡임, 정전, 번개와 비, 심장 박동, 비명 방향 표시, 효과음 추가
+- 폭주 범위의 직원이 도망쳐 아무도 죽지 않던 문제 수정
+- 봇이 리타이어한 레벨(중앙값): 초보 2, 보통 4, 숙련 10
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `public/index.html`
+  - 추가: `public/src/audio.js`
+  - 수정: `public/src/config.js`
+  - 추가: `public/src/director.js`
+  - 수정: `public/src/geometry.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/render.js`
+  - 수정: `public/src/sim.js`
+  - 수정: `public/src/skin.js`
+  - 수정: `public/style.css`
+  - 수정: `scripts/balance.mjs`
+  - 수정: `scripts/bot.mjs`
+  - 수정: `scripts/verify.mjs`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/helpers.mjs`
+  - 수정: `tests/e2e/scroll.test.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+  - 수정: `tests/unit/helpers.mjs`
+  - 수정: `tests/unit/rules.test.mjs`
+
 ## 2026-12-24 19:20 · 작업 규칙 문서에 체력·폭주 규칙과 검증 절차 반영
 
 - 파일

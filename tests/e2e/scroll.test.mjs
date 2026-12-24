@@ -8,7 +8,7 @@ test('휠: 한 칸은 한 층, 빠르게 굴리면 여러 층, 멈추면 항상 
   const { page } = game;
   await game.start();
   const top = await game.camera();
-  assert.equal(top, 13, '14층 건물의 꼭대기에서 시작');
+  assert.equal(top, 7, '14층 건물의 가운데 층에서 시작');
 
   for (let i = 1; i <= 3; i++) {
     await page.mouse.wheel(0, 120);
@@ -29,9 +29,9 @@ test('휠: 한 칸은 한 층, 빠르게 굴리면 여러 층, 멈추면 항상 
         tick();
       }),
   );
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 120);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
   const seen = await path;
-  assert.ok(seen[0] - seen.at(-1) >= 6, `빠르게 굴려 ${seen[0]} → ${seen.at(-1)}`);
+  assert.ok(seen.at(-1) - seen[0] >= 6, `빠르게 굴려 ${seen[0]} → ${seen.at(-1)}`);
   assert.ok(new Set(seen.map((p) => p.toFixed(2))).size > 8, '중간 위치를 거치며 부드럽게 지나간다');
   assert.ok(Number.isInteger(seen.at(-1)));
 

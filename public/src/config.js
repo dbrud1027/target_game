@@ -12,11 +12,12 @@ export const RULES = {
   floorsPerLevel: 1,
   staffMin: 5,
   staffMax: 8,
-  mistakesToLose: 3,
+  mistakesToLose: 3, // 레벨이 오르면 0으로 돌아간다
   monsterRange: 1, // 변한 층에서 위아래로 몇 층까지 오갈 수 있는지
   timeStart: 60,
   timePerLevel: 30,
   timeMax: 300,
+  buildTime: 3.2, // 레벨이 오를 때 새 층이 내려와 쌓이는 시간
 };
 
 export const SHUTTER = {
@@ -27,51 +28,58 @@ export const SHUTTER = {
 };
 
 export const HUMAN = {
-  speed: 20,
-  workTime: [4, 9],
+  speed: 22,
+  fleeSpeed: 58,
+  workTime: [3, 7],
   talkTime: [3, 6],
   talkGap: 16,
+  calmTime: 1.2, // 괴물이 사라진 뒤 진정하는 시간
+  boltChance: 0.9, // 구석에 몰렸을 때 1초에 괴물 앞을 가로질러 뛸 확률
 };
 
 export const MONSTER = {
-  reach: 14,
-  attackTime: 0.9, // 붙잡고 죽이기까지. 이 사이에 쏘면 직원을 구한다
+  reach: 38,
+  bodyDamage: 1,
+  headDamage: 3, // 머리가 급소
+  growTime: 0.45, // 사람 크기에서 천장까지 부풀어 오르는 시간
+  flinchTime: 0.09, // 맞을 때마다 움찔하며 멈추는 시간. 연사로 붙들어 둘 수 있다
+  knockback: 4,
   lingerTime: [2.5, 4.5], // 초토화한 층에 머무는 시간. 셔터로 여럿을 잡을 틈
-  climbTime: 1.6,
+  climbTime: 1.1,
   leaveChance: 0.25, // 죽인 뒤 직원이 남아 있어도 다른 층으로 떠날 확률
 };
 
 // 광역 스킬 '폭주': 힘을 모은 뒤 층의 절반 이상을 한꺼번에 쓸어버린다. 모으는 동안 처치하면 막는다.
 export const SKILL = {
-  fromLevel: 4,
+  fromLevel: 3,
   area: 0.6, // 층(방) 너비 중 휩쓰는 비율
   minVictims: 3, // 이만큼은 죽일 수 있을 때만 쓴다
 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 export function levelParams(level) {
-  // heat: 레벨 1에서 0, 오를수록 1에 가까워진다. 완만하게 어려워지고 끝없이 커지지는 않는다.
+  // heat: 레벨 1에서 0, 오를수록 1에 가까워진다.
   const heat = 1 - 1 / (1 + (level - 1) * 0.16);
-  const floors = RULES.startFloors + (level - 1) * RULES.floorsPerLevel;
-  const duration = Math.min(RULES.timeMax, RULES.timeStart + (level - 1) * RULES.timePerLevel);
-  // 난이도를 가장 크게 좌우하는 두 값: 감염 간격(위협이 쌓이는 속도)과 셔터 복구 시간(직원이 충원되는 속도).
-  const interval = lerp(6, 1.2, heat); // 레벨 1: 6초, 5: 4.1초, 9: 3.3초, 15: 2.7초
+  // 버티는 시간은 레벨 9(5분)에서 멈추는데 직원은 계속 늘어나므로, 그 뒤로는 감염을 더 빠르게 해 난이도를 이어 간다.
+  const squeeze = 1 + Math.max(0, level - 9) * 0.14;
+  const interval = lerp(5.4, 1.4, heat) / squeeze; // 감염 간격. 레벨 1: 5.4초, 5: 3.8초, 9: 3.2초, 15: 1.4초
+  const toughness = 3 + Math.min(6, Math.floor((level - 1) / 2)); // 레벨 1: 3 (머리 1발·몸통 3발), 최대 9
   return {
     level,
-    floors,
-    duration,
-    firstInfection: 2.5,
+    floors: RULES.startFloors + (level - 1) * RULES.floorsPerLevel,
+    duration: Math.min(RULES.timeMax, RULES.timeStart + (level - 1) * RULES.timePerLevel),
+    firstInfection: 1.5,
     infectEvery: [interval * 0.7, interval * 1.3],
-    symptomTime: [lerp(5.5, 3.2, heat), lerp(7.5, 4.8, heat)],
-    monsterSpeed: lerp(46, 84, heat),
-    // 체력별 등장 확률 [1, 2, 3]. 레벨 3부터 두 발, 레벨 7부터 세 발짜리가 섞인다.
-    hpChance: [1 - clamp((level - 2) * 0.12, 0, 0.75), clamp((level - 2) * 0.12, 0, 0.75) - clamp((level - 6) * 0.06, 0, 0.45), clamp((level - 6) * 0.06, 0, 0.45)],
-    shutterTime: lerp(12, 45, heat), // 셔터가 닫힌 채 복구하는 시간. 레벨 1: 12초, 5: 25초, 9: 31초, 15: 35초
-    skillCharge: lerp(4.2, 2.6, heat), // 폭주를 모으는 시간
-    skillCooldown: level >= SKILL.fromLevel ? [lerp(12, 6, heat), lerp(20, 11, heat)] : null,
-    restTime: [lerp(1.0, 0.4, heat), lerp(1.8, 0.8, heat)], // 한 명 죽인 뒤 다음 사냥까지
+    rush: [1.25, 0.65], // 레벨 시작과 끝의 감염 간격 배율. 끝날수록 몰아친다
+    symptomTime: [lerp(4.6, 0.7, heat), lerp(6.2, 1.5, heat)], // 레벨이 오를수록 증상에서 괴물화까지가 짧아진다
+    monsterSpeed: lerp(76, 150, heat),
+    attackTime: lerp(0.8, 0.35, heat), // 붙잡고 죽이기까지. 이 사이에 처치하면 직원을 구한다
+    restTime: [lerp(0.5, 0.15, heat), lerp(1.0, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
+    hp: [level >= 3 ? toughness - 1 : toughness, level >= 3 ? toughness + 1 : toughness],
+    shutterTime: lerp(12, 40, heat), // 셔터가 닫힌 채 복구하는 시간
+    skillCharge: lerp(3.6, 2.0, heat), // 폭주를 모으는 시간
+    skillCooldown: level >= SKILL.fromLevel ? [lerp(11, 6, heat), lerp(18, 11, heat)] : null,
   };
 }
 
@@ -88,7 +96,7 @@ export const ROOMS = [
 ];
 
 export const CAMERA = {
-  stiffness: 15, // 클수록 층에 빨리 달라붙는다
+  stiffness: 20, // 클수록 층에 빨리 달라붙는다
   notchReset: 0.2, // 이 시간 동안 휠이 멈추면 다음 칸은 새 입력으로 본다
   fastGap: 0.07, // 칸 사이가 이보다 짧으면 빠른 스크롤
   fastAfter: 3, // 빠른 칸이 이만큼 이어지면 가속
