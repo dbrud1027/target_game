@@ -13,10 +13,14 @@ const HUMAN_PARTS = [
 ];
 
 function monsterParts(a) {
-  const arm =
-    a.state === 'attack' ? { x: 42, y: 40, w: 44, h: 17 } : a.state === 'charge' ? { x: 31, y: 92, w: 15, h: 52 } : { x: 31, y: 34, w: 15, h: 72 };
+  // 계단은 좁아서 두 팔을 위로 뻗고 기어오른다
+  const climbing = Boolean(a.climb);
+  const back = climbing ? { x: -17, y: 92, w: 14, h: 50 } : { x: -31, y: 38, w: 14, h: 68 };
+  const arm = climbing
+    ? { x: 17, y: 84, w: 14, h: 50 }
+    : a.state === 'attack' ? { x: 42, y: 40, w: 44, h: 17 } : a.state === 'charge' ? { x: 31, y: 92, w: 15, h: 52 } : { x: 31, y: 34, w: 15, h: 72 };
   return [
-    { part: 'arm', x: -31, y: 38, w: 14, h: 68 },
+    { part: 'arm', ...back },
     { part: 'leg', x: -14, y: 0, w: 17, h: 42 },
     { part: 'leg', x: 13, y: 0, w: 17, h: 42 },
     { part: 'body', x: 0, y: 38, w: 50, h: 74 },

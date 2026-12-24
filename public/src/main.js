@@ -1,6 +1,6 @@
 // 입력, 화면 전환, 최고 기록, 게임 루프.
 import { Sound } from './audio.js';
-import { FloorCamera, wheelNotches } from './camera.js';
+import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
 import { FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
 import { partCenter } from './geometry.js';
@@ -16,6 +16,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const BEST_KEY = 'nightshift.best';
 
 let best = readBest();
+let bestBefore = best; // 이번 도전을 시작할 때의 최고 기록
 let screen = 'title'; // title | playing | pause | ending | result
 let view;
 let dpr = 1;
@@ -33,21 +34,21 @@ const director = new Director(sound);
 
 function readBest() {
   try {
-    return Math.max(0, Math.trunc(Number(localStorage.getItem(BEST_KEY))) || 0);
+    const saved = Number(localStorage.getItem(BEST_KEY));
+    return Number.isInteger(saved) && saved > 0 && saved < 1000 ? saved : 0; // 망가진 값은 없는 것으로 본다
   } catch {
     return 0; // 저장소가 막힌 브라우저에서도 플레이는 된다
   }
 }
 
 function saveBest(level) {
-  if (level <= best) return false;
+  if (level <= best) return;
   best = level;
   try {
     localStorage.setItem(BEST_KEY, String(best));
   } catch {
     // 저장하지 못하면 이번 실행 동안만 유지된다
   }
-  return true;
 }
 
 // ───────────── 화면 ─────────────
@@ -95,6 +96,7 @@ function showTitle() {
 }
 
 function start() {
+  bestBefore = best;
   newGame();
   show('playing');
   armedAt = performance.now() + 350;
@@ -106,7 +108,8 @@ function start() {
 function showResult() {
   const { reason } = game.over;
   const { level } = game.params;
-  const isRecord = saveBest(level);
+  saveBest(level);
+  sound.suspend();
   $('result-level').textContent = `레벨 ${level}`;
   $('result-reason').textContent = {
     wiped: '야근하던 직원이 모두 사라졌습니다.',
@@ -129,7 +132,7 @@ function showResult() {
       return cell;
     }),
   );
-  $('result-best').textContent = isRecord ? '최고 기록 갱신' : `최고 기록: 레벨 ${best}`;
+  $('result-best').textContent = level > bestBefore ? '최고 기록 갱신' : `최고 기록: 레벨 ${best}`;
   show('result');
   // 연사하던 클릭이 결과 화면 버튼을 누르지 않게 잠깐 잠근다.
   const buttons = $('screen').querySelectorAll('[data-screen="result"] button');
@@ -220,6 +223,7 @@ function announce(event) {
       $('banner').replaceChildren();
       break;
     case 'levelUp':
+      saveBest(event.level); // 도중에 나가거나 창을 닫아도 남도록 오를 때마다 저장한다
       camera.floors = game.floors.length;
       camera.target = event.floor;
       $('hud-feed').replaceChildren();
@@ -237,6 +241,7 @@ function enterFullscreen() {
 }
 
 function pause() {
+  if (screen === 'ending') sound.suspend();
   if (screen !== 'playing') return;
   sound.suspend();
   show('pause');
@@ -263,7 +268,7 @@ addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (screen === 'playing') camera.wheel(wheelNotches(e), performance.now() / 1000);
+    if (screen === 'playing') camera.wheel(wheelNotches(e, browserZoom(window)), performance.now() / 1000);
   },
   { passive: false },
 );

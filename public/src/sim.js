@@ -333,6 +333,7 @@ function updateMonster(s, m, dt) {
   m.sway = wave(s.time * 0.9 + m.id * 0.37) * 8;
   m.bob = wave(s.time * 2.3 + m.id * 0.61) * 2;
   if (m.state !== 'doomed') m.shake = 0;
+  if (m.x > FLOOR.monsterRight) m.x = Math.max(FLOOR.monsterRight, m.x - 90 * dt); // 큰 몸이 건물 밖으로 나가지 않게
   if (m.flinch > 0) {
     m.flinch -= dt;
     m.shake = Math.floor(s.time * 40) % 2 ? 2 : -2;
@@ -378,7 +379,7 @@ function updateMonster(s, m, dt) {
 // -1 과 1 사이를 오가는 삼각파. 1마다 한 번 왕복한다
 const wave = (t) => Math.abs((t % 1) * 4 - 2) - 1;
 
-const randomRoomX = (s) => between(s, [FLOOR.roomLeft, FLOOR.roomRight]);
+const randomRoomX = (s) => between(s, [FLOOR.roomLeft, FLOOR.monsterRight]);
 
 function decide(s, m) {
   if (healthyOn(s, m.floor).length > 0) {
@@ -597,7 +598,8 @@ function resolveShot(s, x, y) {
     a.hp -= part === 'head' ? MONSTER.headDamage : MONSTER.bodyDamage;
     if (a.hp > 0) {
       a.flinch = MONSTER.flinchTime;
-      if (!a.climb) a.x = clampRoom(a.x + (x > a.x ? -1 : 1) * MONSTER.knockback);
+      const pushed = a.x + (x > a.x ? -1 : 1) * MONSTER.knockback;
+      if (pushed >= FLOOR.roomLeft && pushed <= FLOOR.monsterRight) a.x = pushed;
       return { kind: 'hurt', part };
     }
     killMonster(s, a, 'shot');

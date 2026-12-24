@@ -5,7 +5,7 @@ export const TICK = 1 / 120;
 export const VIEW = { w: 640, h: 360 };
 
 // 층 높이가 화면 높이의 절반이라, 한 층이 중앙에 오면 위아래 층이 정확히 절반씩 보인다.
-export const FLOOR = { w: 540, h: 180, base: 14, stairX: 24, roomLeft: 60, roomRight: 526 };
+export const FLOOR = { w: 540, h: 180, base: 14, stairX: 24, roomLeft: 60, roomRight: 526, monsterRight: 500 };
 
 export const RULES = {
   startFloors: 3,
@@ -98,7 +98,8 @@ export const ROOMS = [
 export const CAMERA = {
   stiffness: 20, // 클수록 층에 빨리 달라붙는다
   notchReset: 0.2, // 이 시간 동안 휠이 멈추면 다음 칸은 새 입력으로 본다
-  minNotch: 0.2, // 이보다 작은 입력은 트랙패드나 정밀 휠의 조각으로 보고 모은다
+  partialReset: 0.5, // 한 칸이 안 되는 조각을 모아 두는 시간
+  minNotch: 0.45, // 이보다 작은 입력은 트랙패드나 정밀 휠의 조각으로 보고 모은다
   fastGap: 0.07, // 칸 사이가 이보다 짧으면 빠른 스크롤
   fastAfter: 3, // 빠른 칸이 이만큼 이어지면 가속
   fastStep: 2, // 가속 중 한 칸에 이동하는 층수

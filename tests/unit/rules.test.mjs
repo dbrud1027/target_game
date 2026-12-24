@@ -115,6 +115,23 @@ test('맞은 괴물은 멈칫하고 뒤로 밀린다', () => {
   assert.equal(m.x, x);
 });
 
+test('괴물은 건물 밖으로 거의 나가지 않고, 맞아도 순간이동하지 않는다', () => {
+  const s = quietGame();
+  const m = turn(s, humansOn(s, 1)[0], 99);
+  m.x = FLOOR.roomRight;
+  advance(s, 0.4);
+  assert.ok(m.x <= FLOOR.monsterRight + 1);
+  Object.assign(m, { x: FLOOR.stairX, climb: { from: 1, to: 2, p: 0.2 }, state: 'climb' });
+  for (const dir of [-1, 1]) {
+    m.dir = dir;
+    for (const p of bodyParts(m)) assert.ok(m.x + p.x - p.w / 2 >= -14, `계단에서 ${p.part} 이 밖으로 나감`);
+  }
+  Object.assign(m, { climb: null, state: 'toStairs', x: FLOOR.stairX + 4 });
+  const { x } = m;
+  shoot(s, partCenter(m, 'head').x, partCenter(m, 'head').y);
+  assert.ok(Math.abs(m.x - x) <= MONSTER.knockback);
+});
+
 test('레벨이 오를수록 증상에서 괴물화까지 짧아지고, 괴물은 빠르고 튼튼해진다', () => {
   for (let level = 1; level < 30; level++) {
     const now = levelParams(level);

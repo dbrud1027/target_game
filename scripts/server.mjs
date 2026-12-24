@@ -41,7 +41,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const address = (port) => `http://127.0.0.1:${port}/`;
   const server = await startServer(wanted).catch(async (error) => {
     if (error.code !== 'EADDRINUSE') throw error;
-    const page = await fetch(address(wanted)).then((r) => r.text()).catch(() => '');
+    const page = await fetch(address(wanted), { signal: AbortSignal.timeout(1000) }).then((r) => r.text()).catch(() => '');
     return page.includes('<title>야근 저격수</title>') ? null : startServer(0); // 다른 앱이 쓰는 포트면 빈 포트로
   });
   if (server) console.log(`게임 주소: ${address(server.address().port)}  (끄려면 Ctrl+C)`);

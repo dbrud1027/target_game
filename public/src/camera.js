@@ -1,13 +1,21 @@
 // 휠 입력을 층 이동으로 바꾼다. 목표가 항상 정수 층이라, 어떻게 굴려도 한 층이 중앙에 온 상태로 멈춘다.
 import { CAMERA } from './config.js';
 
-// 휠 이벤트를 대략적인 "칸" 단위로 바꾼다. 위로 굴리면 양수.
-// 브라우저 확대 비율에 따라 실제 한 칸이 0.2~4 로 달라지므로(125% 확대면 0.8), 정확한 크기는 FloorCamera 가 익힌다.
-export function wheelNotches(event) {
-  if (event.wheelDeltaY) return event.wheelDeltaY / 120;
+// 휠 이벤트를 "칸" 단위로 바꾼다. 위로 굴리면 양수.
+// 한 칸은 120 이지만 브라우저가 확대 비율로 나눠서 주므로(125% 확대면 96) 다시 곱해 되돌린다.
+export function wheelNotches(event, zoom = 1) {
+  if (event.wheelDeltaY) return (event.wheelDeltaY / 120) * zoom;
   if (event.deltaMode === 1) return -event.deltaY / 3;
   if (event.deltaMode === 2) return -event.deltaY;
   return -event.deltaY / 100;
+}
+
+// 브라우저 확대 비율. 창의 바깥 크기는 확대의 영향을 받지 않으므로 안쪽 크기와 견줘 알아낸다.
+// 미리보기 창이나 옆에 도구를 띄운 창은 폭만 줄어들어 확대로 착각하기 쉬워, 가로와 세로가 모두 맞는 단계만 인정한다.
+const ZOOM_LEVELS = [1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 0.9, 0.8, 0.75, 2 / 3, 0.5, 1 / 3, 0.25];
+export function browserZoom({ outerWidth, outerHeight, innerWidth, innerHeight }) {
+  const fits = (outer, inner, zoom, frame) => outer - inner * zoom > -6 && outer - inner * zoom < frame;
+  return ZOOM_LEVELS.find((z) => fits(outerWidth, innerWidth, z, 24) && fits(outerHeight, innerHeight, z, 300)) ?? 1;
 }
 
 export class FloorCamera {
@@ -17,19 +25,18 @@ export class FloorCamera {
     this.target = start; // 멈출 층(정수)
     this.velocity = 0;
     this.partial = 0; // 정밀 휠·트랙패드가 보내는 한 칸 미만의 입력
-    this.notchSize = 1; // 이 마우스와 확대 비율에서 실제 한 칸의 크기
     this.streak = 0;
     this.lastInput = -Infinity;
     this.lastNotch = -Infinity;
   }
 
   wheel(notches, now) {
-    const alone = now - this.lastInput > CAMERA.notchReset;
-    if (alone || Math.sign(notches) !== Math.sign(this.partial)) this.partial = 0;
+    const idle = now - this.lastInput;
+    if (idle > CAMERA.partialReset || Math.sign(notches) !== Math.sign(this.partial)) this.partial = 0;
     this.lastInput = now;
-    // 따로 떨어져 들어온 큰 입력 하나는 마우스 휠 한 칸이다. 그 크기를 기준으로 삼아 항상 정확히 한 층 움직인다.
-    if (alone && Math.abs(notches) >= CAMERA.minNotch) this.notchSize = Math.abs(notches);
-    this.partial += notches / this.notchSize;
+    // 확대 비율을 정확히 알 수 없는 브라우저에서도, 따로 굴린 한 칸이 무시되지는 않게 한다.
+    const alone = idle > CAMERA.notchReset && Math.abs(notches) >= CAMERA.minNotch;
+    this.partial += alone ? Math.sign(notches) * Math.max(1, Math.abs(notches)) : notches;
     const whole = Math.trunc(this.partial + Math.sign(this.partial) * 0.01); // 부동소수점 오차 흡수
     if (whole === 0) return;
     this.partial -= whole;

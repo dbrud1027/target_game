@@ -94,3 +94,52 @@ test('HUD 가 건물의 계단과 방을 세로로 가리지 않는다', async (
     assert.ok(m.rightCover < 14 && m.inside, `${width}x${height}: ${JSON.stringify(m)}`);
   }
 });
+
+test('도중에 그만둬도 도달한 레벨이 기록되고, 망가진 기록은 무시한다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await game.start();
+  await game.state(() => (__game.state.time = __game.state.params.duration - 0.05));
+  await page.waitForFunction(() => __game.state.params.level === 2);
+  await page.keyboard.press('Escape');
+  await page.click('#pause-quit');
+  assert.equal(await page.textContent('#title-best'), '최고 기록: 레벨 2');
+  for (const broken of ['1e9', 'Infinity', '-3', 'abc', '']) {
+    await page.evaluate((v) => localStorage.setItem('nightshift.best', v), broken);
+    await page.goto(game.origin);
+    assert.equal(await page.textContent('#title-best'), '', `저장값 "${broken}"`);
+  }
+});
+
+test('한 층의 전등은 1초에 3번 넘게 꺼지지 않는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1&level=8' });
+  t.after(game.close);
+  const worst = await game.page.evaluate(async () => {
+    const { Director } = await import('/src/director.js');
+    const { createGame, step } = await import('/src/sim.js');
+    const silent = new Proxy({}, { get: () => () => {} });
+    let most = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = createGame({ level: 8, seed });
+      const d = new Director(silent);
+      const offs = s.floors.map(() => ({ dark: false, times: [] }));
+      for (let i = 0; i < 60 * 60 && !s.over; i++) {
+        step(s, 1 / 120);
+        step(s, 1 / 120);
+        for (const e of s.events.splice(0)) d.event(e, s, 3);
+        d.update(1 / 60, s, 3);
+        offs.forEach((o, f) => {
+          const { value } = d.light(f);
+          if (!o.dark && value < 0.22) {
+            o.dark = true;
+            o.times = [...o.times.filter((x) => d.time - x < 1), d.time];
+            most = Math.max(most, o.times.length);
+          } else if (o.dark && value > 0.28) o.dark = false;
+        });
+      }
+    }
+    return most;
+  });
+  assert.ok(worst >= 1 && worst <= 3, `1초에 최대 ${worst}번`);
+});

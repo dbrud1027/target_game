@@ -193,7 +193,7 @@ function drawMonster(ctx, a, time) {
       const long = p.w > p.h;
       for (let i = 0; i < 3; i++) {
         if (long) rect(ctx, '#e9dfc8', side > 0 ? p.x + p.w / 2 - 8 * g : p.x - p.w / 2, -p.y - p.h + (2 + i * 5) * g, 8 * g, 3 * g);
-        else rect(ctx, '#e9dfc8', p.x - p.w / 2 + (1 + i * 5) * g, a.state === 'charge' ? -p.y - p.h : -p.y - 9 * g, 3 * g, 9 * g);
+        else rect(ctx, '#e9dfc8', p.x - p.w / 2 + (1 + i * 5) * g, a.state === 'charge' || a.climb ? -p.y - p.h : -p.y - 9 * g, 3 * g, 9 * g);
       }
     } else if (p.part === 'head') {
       const open = a.state === 'attack' || a.state === 'charge' ? 13 : 6 + Math.floor(time * 5 + a.id) % 2 * 3;

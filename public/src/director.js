@@ -8,6 +8,7 @@ const easeTo = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate 
 
 // 전등이 꺼졌다 켜지는 한 번의 깜빡임(초). 한 번에 두 번만 꺼지고 간격을 둬서 과한 점멸을 피한다.
 const FLICKER = [0.07, 0.09, 0.13];
+const FLICKER_GAP = 1.15; // 같은 층이 다시 깜빡이기까지 최소 간격. 1초에 3번 넘게 꺼지지 않게 한다
 const LANDING = 0.42; // 새 층이 바닥에 닿는 시점(증축 시간 대비)
 const MOVING = new Set(['hunt', 'wander', 'toStairs', 'climb']);
 
@@ -59,7 +60,7 @@ export class Director {
         this.sound.roar(near);
         this.burst(e.x, e.y + 40, '#6fae4a', 26, 190);
         this.hear(e.floor, camera);
-        this.light(e.floor).flicker = 0;
+        this.flicker(this.light(e.floor));
         break;
       case 'grab':
         this.sound.scream(near * 0.7);
@@ -127,8 +128,14 @@ export class Director {
     }
   }
 
+  flicker(light) {
+    if (this.time - light.last < FLICKER_GAP) return;
+    light.last = this.time;
+    light.flicker = 0;
+  }
+
   light(floor) {
-    this.lights[floor] ??= { value: 1, flicker: -1, next: rand(2, 14), blackout: 0 };
+    this.lights[floor] ??= { value: 1, flicker: -1, next: rand(2, 14), last: -Infinity, blackout: 0 };
     return this.lights[floor];
   }
 
@@ -196,7 +203,7 @@ export class Director {
 
       l.next -= dt;
       if (l.next <= 0) {
-        l.flicker = 0;
+        this.flicker(l);
         l.next = monster ? rand(0.9, 2) : sickness > 0 ? rand(0.8, 2.4) - sickness * 0.4 : rand(7, 22);
       }
       if (l.flicker >= 0) {

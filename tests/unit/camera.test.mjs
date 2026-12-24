@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FloorCamera, wheelNotches } from '../../public/src/camera.js';
+import { FloorCamera, browserZoom, wheelNotches } from '../../public/src/camera.js';
 import { FLOOR } from '../../public/src/config.js';
 import { fitView, screenToWorld, worldToScreen } from '../../public/src/viewport.js';
 
@@ -63,7 +63,7 @@ test('정밀 휠은 조각을 모아 한 칸이 되면 한 층 이동한다', ()
 
 test('브라우저 확대 비율이 달라도 한 칸은 한 층, 빠르게 굴린 칸수도 그대로', () => {
   for (const zoom of [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2, 3, 5]) {
-    const size = wheelNotches({ wheelDeltaY: Math.round(120 / zoom), deltaMode: 0 });
+    const size = wheelNotches({ wheelDeltaY: Math.round(120 / zoom), deltaMode: 0 }, zoom);
     const camera = new FloorCamera(30, 0);
     for (let i = 1; i <= 4; i++) {
       run(camera, [{ at: 0, notches: size }], 0.8);
@@ -72,6 +72,45 @@ test('브라우저 확대 비율이 달라도 한 칸은 한 층, 빠르게 굴�
     run(camera, notches(3, 0.1, size));
     assert.equal(camera.position, 7, `확대 ${zoom * 100}% 연속 3칸`);
   }
+});
+
+test('창 크기로 브라우저 확대 비율을 알아내고, 끼워 넣은 창은 확대로 착각하지 않는다', () => {
+  const window = (outerWidth, outerHeight, innerWidth, innerHeight) => ({ outerWidth, outerHeight, innerWidth, innerHeight });
+  for (const zoom of [0.25, 0.5, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3, 5]) {
+    const inner = (size) => Math.floor(size / zoom);
+    assert.equal(browserZoom(window(1920, 1080, inner(1920), inner(1080))), zoom, `전체화면 ${zoom}`);
+    assert.equal(browserZoom(window(1723, 1035, inner(1707), inner(920))), zoom, `최대화 ${zoom}`);
+  }
+  assert.equal(browserZoom(window(1707, 1019, 815, 936)), 1, '앱 안의 미리보기 창(실측값)');
+  assert.equal(browserZoom(window(1707, 1019, 853, 936)), 1, '정확히 절반 폭인 창');
+  assert.equal(browserZoom(window(1920, 1040, 1500, 920)), 1, '옆에 도구를 띄운 창');
+  assert.equal(browserZoom(window(0, 0, 800, 600)), 1, '창 크기를 알려 주지 않는 환경');
+});
+
+test('확대 비율을 알 수 없어도 200%까지는 따로 굴린 한 칸이 무시되지 않는다', () => {
+  for (const zoom of [1.1, 1.25, 1.5, 2]) {
+    const camera = new FloorCamera(30, 0);
+    for (let i = 1; i <= 3; i++) {
+      run(camera, [{ at: 0, notches: 1 / zoom }], 0.8);
+      assert.equal(camera.position, i, `확대 ${zoom * 100}%`);
+    }
+  }
+});
+
+test('한 칸을 잘게 나눠 보내는 정밀 휠도 한 칸에 정확히 한 층', () => {
+  for (const pieces of [2, 3, 4, 8, 15]) {
+    const camera = new FloorCamera(30, 20);
+    for (let i = 1; i <= 3; i++) {
+      run(camera, notches(pieces, 0.012, -1 / pieces), 0.8);
+      assert.equal(camera.position, 20 - i, `${pieces}조각`);
+    }
+  }
+  const slow = new FloorCamera(30, 0);
+  run(slow, notches(3, 0.3, 1 / 3));
+  assert.equal(slow.position, 1, '천천히 나눠 굴려도 모여서 한 층');
+  const trackpad = new FloorCamera(30, 5);
+  run(trackpad, notches(25, 0.016, 0.21));
+  assert.ok(trackpad.position >= 9 && trackpad.position <= 11, `트랙패드 5.25칸 → ${trackpad.position - 5}층`);
 });
 
 test('화면 배율이 달라도 휠 한 칸은 한 칸이다', () => {
