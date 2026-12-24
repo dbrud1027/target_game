@@ -65,6 +65,8 @@ for (const [reason, { art, sounds }] of Object.entries(CASES)) {
     assert.ok(same > 0.97, `일러스트가 그대로 보인다: ${same}`);
     assert.deepEqual(await game.state(() => heard), sounds);
     assert.equal(await page.textContent('[data-screen=result] h2'), 'GAME OVER');
+    assert.equal(await page.textContent('#result-best'), '최고 기록 갱신');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('result-best')).opacity), '1', '최고 기록이 보인다');
     await page.click('#result-quit');
     assert.equal(await game.state(() => __game.screen), 'title');
     await game.start();

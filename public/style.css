@@ -88,7 +88,7 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 #start, #option { position: absolute; padding: 0; background: none; border: 0; outline: none; }
 #start:disabled { left: 0; right: 0; bottom: calc(var(--u) * 24); opacity: 1; }
 [data-screen="title"] .record { position: absolute; left: calc(var(--u) * 9); bottom: calc(var(--u) * 7); margin: 0; min-height: 0; color: #d8d8d5; font: var(--f11); text-shadow: 0 0 calc(var(--u) * 2) #000, 0 0 calc(var(--u) * 2) #000; }
-#screen.shot .record { opacity: 0; transition: opacity .1s .4s; } /* 불이 나갈 때 함께 꺼진다 */
+#screen.shot [data-screen="title"] .record { opacity: 0; transition: opacity .1s .4s; } /* 불이 나갈 때 함께 꺼진다 */
 
 /* 게임 방법 */
 #screen section[data-screen="guide"] { width: calc(var(--u) * 540); max-width: 96vw; }
