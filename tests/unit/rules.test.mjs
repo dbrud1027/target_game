@@ -25,7 +25,9 @@ test('버티는 시간은 40초에서 시작해 레벨마다 20초씩 늘고 5�
   assert.deepEqual([2, 3, 13, 14, 30].map((level) => levelParams(level).duration), [60, 80, 280, 300, 300]);
 });
 
-test('층마다 직원은 5~8명이고, 5명과 8명이 모두 실제로 나온다', () => {
+test('층마다 직원은 레벨 1에서 2명, 그 뒤로는 5~8명이고, 5명과 8명이 모두 실제로 나온다', () => {
+  const first = createGame({ level: 1 });
+  for (const f of first.floors) assert.equal(humansOn(first, f.index).length, 2);
   const seen = new Set();
   for (let seed = 1; seed <= 40; seed++) {
     const s = createGame({ level: 5, seed });
@@ -34,8 +36,16 @@ test('층마다 직원은 5~8명이고, 5명과 8명이 모두 실제로 나온�
   assert.deepEqual([...seen].sort(), [5, 6, 7, 8]);
 });
 
+test('레벨 1에서 아무 조작도 하지 않으면 시간이 끝나기 전에 반드시 전멸한다', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const { state } = play({ seed, lastLevel: 1, skill: null });
+    assert.equal(state.over?.reason, 'wiped', `시드 ${seed}`);
+    assert.equal(state.params.level, 1);
+  }
+});
+
 test('의자가 있는 방에서는 의자부터 채워 앉아서 일하고, 앉은 모습 그대로 맞는다', () => {
-  for (const { id, seats, spots } of ROOMS) assert.ok(seats.length + spots.length >= RULES.staffMax, `${id}: 직원이 겹치지 않을 만큼 자리가 있다`);
+  for (const { id, seats, spots } of ROOMS) assert.ok(seats.length + spots.length >= RULES.staff[1], `${id}: 직원이 겹치지 않을 만큼 자리가 있다`);
   const frames = new Set();
   for (let seed = 1; seed <= 6; seed++) {
     const s = quietGame(5, seed);
@@ -88,7 +98,7 @@ test('직원은 일하고, 걸어 다니고, 둘이 짝지어 대화한다', () 
 test('무작위 직원이 한 명씩 증상을 보이다가 괴물로 변한다', () => {
   const firstVictims = new Set();
   for (let seed = 1; seed <= 20; seed++) {
-    const s = createGame({ seed });
+    const s = createGame({ level: 2, seed });
     let infected = 0;
     until(s, () => {
       const now = s.events.filter((e) => e.type === 'infected').length;
@@ -498,7 +508,7 @@ test('버티면 멈추지 않고 이어진다: 새 층이 쌓이고, 살아남�
   }
   for (const f of s.floors) {
     const count = humansOn(s, f.index).length;
-    assert.ok(count >= RULES.staffMin && count <= RULES.staffMax, `${f.index}층 ${count}명`);
+    assert.ok(count >= RULES.staff[0] && count <= RULES.staff[1], `${f.index}층 ${count}명`);
   }
   assert.equal(shoot(s, 100, 40), null, '쌓이는 동안에는 쏴도 사람이 다치지 않는다');
   const before = s.time;
@@ -516,11 +526,11 @@ test('셔터가 내려간 채로 레벨이 끝나도 다음 레벨은 정상으�
   s.time = s.params.duration;
   step(s, TICK);
   assert.ok(s.floors.every((f) => f.status === 'open' && f.cover === 0 && !f.devastated));
-  assert.ok(humansOn(s, 2).length >= RULES.staffMin);
+  assert.ok(humansOn(s, 2).length >= RULES.staff[0]);
 });
 
 test('직원이 괴물 앞을 지나면 직원이 맞고, 머리를 노리면 안전하다', () => {
-  const s = quietGame();
+  const s = quietGame(2);
   const [a, b] = humansOn(s, 1);
   const m = turn(s, a);
   b.x = m.x;

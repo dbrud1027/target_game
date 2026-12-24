@@ -33,6 +33,7 @@ export class Ending {
 
   start(reason) {
     this.scene = SCENES[reason];
+    this.cues = [...this.scene.cues, [this.scene.dark[1], 'hush'], [this.scene.lit[0], 'scenery']];
     this.art = `${this.scene.art}_${this.next[reason] + 1}`;
     this.next[reason] = (this.next[reason] + 1) % ARTS;
     save(`ending.${reason}`, this.next[reason]);
@@ -58,10 +59,9 @@ export class Ending {
   update(dt) {
     if (!this.scene) return;
     this.age += dt;
-    const { cues } = this.scene;
-    while (this.told < cues.length && this.age >= cues[this.told][0]) {
-      const [, name] = cues[this.told++];
-      this.sound[name]();
+    while (this.told < this.cues.length && this.age >= this.cues[this.told][0]) {
+      const [, name] = this.cues[this.told++];
+      this.sound[name](this.art);
       if (name === 'gateSlam') this.dust = Array.from({ length: 90 }, () => ({ x: Math.random(), vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 190, y: 0, size: Math.ceil(Math.random() * 3) }));
     }
     for (const d of this.dust) {

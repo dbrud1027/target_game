@@ -89,7 +89,7 @@ async function film(name) {
   const game = await openGame({
     width: 960,
     height: 540,
-    params: '&windowed=1&seed=3',
+    params: '&windowed=1&seed=3&level=2', // 레벨 1은 층마다 두 명뿐이라 동료가 있는 레벨 2에서 찍는다
     async before(page) {
       await page.addInitScript(() => {
         let n = 7;

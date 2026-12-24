@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SCENERY } from '../../public/src/aftermath.js';
 import { hearing } from '../../public/src/audio.js';
 import { ROOMS } from '../../public/src/config.js';
 import { RATE, RECIPES, build } from '../../public/src/synth.js';
@@ -8,7 +9,7 @@ const loud = (data, from = 0, to = data.length / RATE) => {
   const part = data.slice(Math.round(from * RATE), Math.round(to * RATE));
   return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
 };
-const endless = (name) => name.startsWith('tone_') || name === 'rain';
+const endless = (name) => name.startsWith('tone_') || ['rain', 'air', 'downpour'].includes(name);
 const made = Object.fromEntries(Object.keys(RECIPES).map((name) => [name, build(name)]));
 
 test('만든 소리는 모두 들리고, 찢어지지 않고, 끝이 뚝 끊기지 않는다', () => {
@@ -30,6 +31,13 @@ test('되풀이되는 소리는 끝과 처음이 매끄럽게 이어진다', () 
     for (let i = 1; i < data.length; i++) step = Math.max(step, Math.abs(data[i] - data[i - 1]));
     assert.ok(Math.abs(data[0] - data.at(-1)) <= step, name);
   }
+});
+
+test('엔딩 일러스트 여섯 장마다 서로 다른 소리가 있고, 쓰는 소리는 모두 만들어져 있다', () => {
+  assert.deepEqual(Object.keys(SCENERY).sort(), ['fired', 'wiped'].flatMap((end) => [1, 2, 3].map((n) => `end_${end}_${n}`)));
+  const used = Object.values(SCENERY).map(({ beds = [], now }) => [...beds.map(([name]) => name), ...now.flatMap(([names]) => names)]);
+  for (const name of used.flat()) assert.ok(made[name], name);
+  assert.equal(new Set(used.map(String)).size, 6);
 });
 
 test('총성은 시작하자마자 가장 크고, 건물에 부딪힌 여운이 길게 남는다', () => {

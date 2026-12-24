@@ -2,6 +2,32 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-25 00:33 · 화면마다 다른 소리와 레벨 1 직원 수
+
+- 타이틀은 초침과 오르골 왈츠로 된 전용 음악을 쓰고, 게임 중 음악은 그대로 둔다. 엔딩은 음악 없이 일러스트 여섯 장마다 어울리는 비, 바람, 물건 소리만 난다
+- START 를 누르면 음악과 사무실 소리가 바로 끊겨 총성만 들리고, 게임 방법 화면이 다 밝아진 뒤 음악이 시작된다(두 곡이 이어진 것처럼 들려서)
+- 레벨 1 직원을 층마다 5~8명에서 2명으로 줄여, 아무 조작도 하지 않으면 40초 안에 반드시 전멸한다(12,000판 모두 전멸, 가장 늦은 판이 36.4초)
+- 봇 승률 100판: 레벨 1 통과 초보 77%, 보통 100%, 숙련 99%. 이어서 하기 도달 레벨 초보 3, 보통 7, 숙련 14
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/guide.mjs`
+  - 추가: `public/src/aftermath.js`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/config.js`
+  - 수정: `public/src/director.js`
+  - 수정: `public/src/ending.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/music.js`
+  - 수정: `public/src/sim.js`
+  - 수정: `public/src/synth.js`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/e2e/helpers.mjs`
+  - 추가: `tests/e2e/music.test.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+  - 수정: `tests/e2e/sound.test.mjs`
+  - 수정: `tests/unit/rules.test.mjs`
+  - 수정: `tests/unit/sound.test.mjs`
+
 ## 2026-12-25 00:09 · 결과 화면의 최고 기록 줄이 보이지 않던 오류 수정
 
 - START 를 쏠 때 타이틀의 최고 기록을 숨기는 효과가 결과 화면까지 남아 있었음. 규칙은 그대로라 승률 변화 없음

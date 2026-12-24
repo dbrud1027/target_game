@@ -38,6 +38,8 @@ let clock = 0;
 let curtain = 0; // 타이틀에서 넘어온 뒤 걷히는 어둠
 let startedAt = 0;
 let pausedAt = 0;
+let shownAt = 0; // 화면이 바뀐 시각
+let pressedAt = 0; // 버튼을 누른 시각
 let armedAt = 0; // 이 시각 전의 클릭은 버튼을 누르던 클릭으로 보고 쏘지 않는다
 const aim = new Aim(canvas);
 const sound = new Sound();
@@ -76,7 +78,9 @@ function show(next) {
   $('hud').hidden = next === 'guide' || onTitle();
   document.body.classList.toggle('playing', !overlay);
   document.body.classList.toggle('ending', next === 'ending' || next === 'result'); // 게임 정보가 사라지고 연출만 남는다
-  sound.scene(next === 'ending' ? 'playing' : next); // 옵션 창에서는 열기 전의 소리가 그대로 이어진다
+  shownAt = performance.now();
+  // 옵션 창에서는 열기 전의 소리가 그대로 이어진다. 게임 방법의 소리는 화면이 다 밝아진 뒤에 시작한다(gameFrame)
+  if (next !== 'guide') sound.scene({ ending: 'playing', result: 'silence' }[next] ?? next);
 }
 
 // 타이틀 그림이 보이는 화면인가
@@ -325,13 +329,12 @@ document.addEventListener('visibilitychange', () => (document.hidden ? sound.sus
 for (const type of ['pointerdown', 'keydown', 'click']) addEventListener(type, () => sound.start(), { capture: true });
 // 모든 버튼은 커서가 닿을 때와 누를 때 소리를 낸다. START 를 누르면 대신 총성이 난다
 let hovered = null;
-let pressedAt = 0;
 addEventListener('pointerover', (e) => {
   const button = e.target.closest?.('button') ?? null;
   if (button === hovered) return;
   hovered = button;
-  // 누른 뒤 화면이 바뀌어 커서 밑에 새 버튼이 온 것은 가리킨 것으로 치지 않는다
-  if (button && !button.disabled && performance.now() - pressedAt > 200) sound.hover();
+  // 화면이 바뀌어 커서 밑에 새 버튼이 온 것은 가리킨 것으로 치지 않는다
+  if (button && !button.disabled && performance.now() - Math.max(shownAt, pressedAt) > 200) sound.hover();
 });
 addEventListener('click', (e) => {
   const button = e.target.closest?.('button');
@@ -446,7 +449,7 @@ function gameFrame(dt) {
     clock += dt;
     camera.update(dt);
     director.update(dt, game, camera.position);
-    if (screen !== 'ending') ambience.update(dt, game, camera.position, director);
+    if (screen !== 'ending' && curtain <= 0) ambience.update(dt, game, camera.position, director);
   }
   sound.listen(camera.position);
 
@@ -464,6 +467,7 @@ function gameFrame(dt) {
     ctx.fillStyle = `rgb(0 0 0 / ${curtain})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     curtain -= dt * 3;
+    if (curtain <= 0 && screen === 'guide') sound.scene('guide');
   }
 }
 
@@ -494,6 +498,7 @@ if (debug) {
     get camera() { return camera; },
     get view() { return view; },
     get screen() { return screen; },
+    get curtain() { return curtain; },
     director,
     title,
     ending,

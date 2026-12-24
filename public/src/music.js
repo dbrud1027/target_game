@@ -1,5 +1,8 @@
-// 배경 음악. 비 내리는 밤의 야근을 느린 라단조로 들려준다. 낮게 깔리는 음, 화음, 먹먹한 피아노, 빗소리를 그 자리에서 연주하고
-// 위험해질수록 현의 불협화음과 낮은 맥박이 올라온다. 화면마다 악기의 크기가 다르다.
+// 배경 음악. 그 자리에서 연주하는 곡이 둘 있고, 화면마다 곡과 악기의 크기가 다르다. 엔딩에는 음악이 없다(aftermath.js).
+// night(게임 방법, 게임 중): 비 내리는 밤의 야근을 느린 라단조로 들려준다. 낮게 깔리는 음, 화음, 먹먹한 피아노, 빗소리 위로
+//   위험해질수록 현의 불협화음과 낮은 맥박이 올라온다.
+// waltz(타이틀): 벽시계의 초침에 맞춘 태엽 오르골 왈츠. 끝에서 태엽이 풀려 느려지고, 다시 감으면 되풀이한다.
+//   두 번째부터는 창에 비친 괴물처럼 한 옥타브 아래에서 조금 어긋난 메아리가 따라온다.
 const BAR = 8; // 화음 하나의 길이(초)
 const LOUD = 0.3; // 총성과 사무실 소리가 음악 위로 또렷하게 들리는 크기
 const PULSE = 0.5;
@@ -17,13 +20,39 @@ const CHORDS = [
   { bass: 37, pad: [49, 52, 55, 58], melody: [[0, 64, 0.8], [2, 61, 0.7], [4, 58, 0.8], [6.5, 57, 0.5]] }, // C♯dim7
 ];
 const OSTINATO = [38, 38, 39, 38, 38, 38, 41, 39]; // 위험할 때 낮은 현이 끊어 켜는 음
-// 화면 → 악기의 크기. veil 은 음악 전체에 씌우는 천(Hz)
+// 왈츠 열여섯 마디. low 는 첫 박에 울리는 낮은 음, pair 는 둘째와 셋째 박의 화음, tune 은 [몇째 박, 음, 세기], slow 는 느려지는 정도
+const WALTZ = [
+  { low: 50, pair: [65, 69], tune: [[0, 81, 1], [1, 77, 0.7], [2, 76, 0.7]] }, // Dm
+  { low: 45, pair: [65, 69], tune: [[0, 74, 0.9], [1.5, 76, 0.6], [2, 77, 0.8]] },
+  { low: 43, pair: [62, 70], tune: [[0, 79, 1], [1, 82, 0.8], [2, 81, 0.7]] }, // Gm
+  { low: 50, pair: [65, 69], tune: [[0, 79, 0.8], [1, 77, 0.8]] },
+  { low: 45, pair: [61, 67], tune: [[0, 76, 1], [1, 79, 0.7], [2, 77, 0.7]] }, // A7
+  { low: 49, pair: [64, 67], tune: [[0, 76, 0.8], [1, 73, 0.7], [2, 70, 0.8]] }, // C♯dim
+  { low: 50, pair: [65, 69], tune: [[0, 74, 0.9], [1, 77, 0.7], [2, 81, 0.8]] },
+  { low: 48, pair: [65, 69], tune: [[0, 81, 0.9], [2, 82, 0.6], [2.5, 84, 0.6]] },
+  { low: 46, pair: [65, 70], tune: [[0, 86, 1], [1, 84, 0.7], [2, 82, 0.7]] }, // B♭
+  { low: 45, pair: [65, 72], tune: [[0, 81, 0.9], [1, 77, 0.7], [2, 79, 0.7]] }, // F/A
+  { low: 43, pair: [62, 70], tune: [[0, 82, 1], [1, 81, 0.6], [2, 79, 0.7]] },
+  { low: 51, pair: [67, 70], tune: [[0, 79, 0.8], [1, 75, 0.9], [2, 70, 0.7]] }, // E♭. 한 음이 비껴 서늘해진다
+  { low: 45, pair: [61, 67], tune: [[0, 73, 0.9], [1, 76, 0.7], [2, 79, 0.7]] },
+  { low: 49, pair: [64, 70], tune: [[0, 82, 0.9], [1, 79, 0.7], [2, 76, 0.7]], slow: 1.05 },
+  { low: 45, pair: [61, 67], tune: [[0, 77, 0.8], [1, 76, 0.7], [2, 73, 0.7]], slow: 1.18 },
+  { low: 38, pair: [65], tune: [[0, 74, 0.8], [2, 75, 0.35]], slow: 1.45 }, // 태엽이 다 풀리며 엉뚱한 음에 멎는다
+];
+const REWIND = 3; // 태엽을 감는 동안의 쉼(초)
+const LEAD = { waltz: 1.2, night: 0.1 }; // 화면이 바뀌고 첫 음이 나기까지(초)
+// 곡 → 악기마다 [그대로 들리는 양, 울림으로 보내는 양]. 곡마다 울림이 따로 있어, 곡이 바뀔 때 앞 곡의 여운까지 함께 끊긴다
+const PARTS = {
+  waltz: { box: [0.55, 0.9], clock: [0.8, 0.35], cellar: [1, 0.2] },
+  night: { drone: [1, 0.1], pad: [0.55, 0.75], piano: [0.6, 0.7], rain: [1, 0], tension: [0.8, 0.4] },
+};
+// 화면 → 곡과 악기의 크기. veil 은 음악 전체에 씌우는 천(Hz). silence 는 음악이 없는 때(START 를 쏜 뒤, 엔딩)
 const SCENES = {
-  title: { drone: 0.7, pad: 0.85, piano: 1, rain: 0.8, tension: 0, veil: 15000 },
-  guide: { drone: 0.6, pad: 0.7, piano: 0.75, rain: 0.55, tension: 0, veil: 15000 },
-  playing: { drone: 1, pad: 0.7, piano: 0.55, rain: 0.5, tension: 1, veil: 15000 },
-  pause: { drone: 0.7, pad: 0.7, piano: 0.5, rain: 0.35, tension: 0, veil: 480 },
-  result: { drone: 0.5, pad: 0.45, piano: 1, rain: 0.9, tension: 0, veil: 15000 },
+  title: { piece: 'waltz', box: 1, clock: 1, cellar: 1, veil: 15000 },
+  guide: { piece: 'night', drone: 0.6, pad: 0.7, piano: 0.75, rain: 0.55, tension: 0, veil: 15000 },
+  playing: { piece: 'night', drone: 1, pad: 0.7, piano: 0.55, rain: 0.5, tension: 1, veil: 15000 },
+  pause: { piece: 'night', drone: 0.7, pad: 0.7, piano: 0.5, rain: 0.35, tension: 0, veil: 480 },
+  silence: { piece: null, veil: 15000 },
 };
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -34,15 +63,20 @@ export class Music {
     this.out = new GainNode(ctx, { gain: LOUD });
     this.veil = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0.4, frequency: 15000 });
     this.veil.connect(this.out).connect(out);
-    this.hall = new ConvolverNode(ctx, { disableNormalization: true, buffer: buffers.hall ?? null });
-    this.hall.connect(this.veil);
-    // 악기마다 [그대로 들리는 양, 울림으로 보내는 양]
+    this.piece = null; // 지금 연주하는 곡
+    this.scores = {}; // 곡 → { bus, hall }
     this.parts = {};
-    for (const [name, dry, wet] of [['drone', 1, 0.1], ['pad', 0.55, 0.75], ['piano', 0.6, 0.7], ['rain', 1, 0], ['tension', 0.8, 0.4]]) {
-      const part = new GainNode(ctx, { gain: 0 });
-      part.connect(new GainNode(ctx, { gain: dry })).connect(this.veil);
-      if (wet) part.connect(new GainNode(ctx, { gain: wet })).connect(this.hall);
-      this.parts[name] = part;
+    for (const [piece, parts] of Object.entries(PARTS)) {
+      const bus = new GainNode(ctx, { gain: 0 });
+      const hall = new ConvolverNode(ctx, { disableNormalization: true, buffer: buffers.hall ?? null });
+      hall.connect(bus).connect(this.veil);
+      for (const [name, [dry, wet]] of Object.entries(parts)) {
+        const part = new GainNode(ctx, { gain: 0 });
+        part.connect(new GainNode(ctx, { gain: dry })).connect(bus);
+        if (wet) part.connect(new GainNode(ctx, { gain: wet })).connect(hall);
+        this.parts[name] = part;
+      }
+      this.scores[piece] = { bus, hall };
     }
     this.fear = new GainNode(ctx, { gain: 0 });
     this.fear.connect(this.parts.tension);
@@ -55,7 +89,7 @@ export class Music {
   }
 
   setHall(buffer) {
-    this.hall.buffer ??= buffer;
+    for (const { hall } of Object.values(this.scores)) hall.buffer ??= buffer;
   }
 
   ease(param, value, time, at = this.ctx.currentTime) {
@@ -63,23 +97,25 @@ export class Music {
   }
 
   scene(name) {
-    const { veil, ...levels } = SCENES[name];
-    const from = this.now;
+    const { piece, veil, ...levels } = SCENES[name];
+    const quick = name === 'pause' || this.now === 'pause';
     this.now = name;
-    const quick = name === 'pause' || from === 'pause';
     for (const [part, level] of Object.entries(levels)) this.ease(this.parts[part].gain, level, quick ? 0.12 : 0.9);
     this.ease(this.veil.frequency, veil, 0.12);
-    this.ease(this.out.gain, LOUD, quick ? 0.05 : 0.6);
-    // 결과 화면은 종소리가 가라앉은 뒤 처음 화음부터 다시 시작한다
-    if (name === 'result' || name === 'guide') {
-      this.bar = 0;
-      this.nextBar = this.ctx.currentTime + (name === 'result' ? 1.6 : 0.4);
-    }
+    if (piece === this.piece) return;
+    // 다른 곡으로: 앞 곡을 걷어 내고 처음 마디부터 시작한다
+    this.cut(0.2);
+    this.piece = piece;
+    if (!piece) return;
+    this.ease(this.scores[piece].bus.gain, 1, 0.3);
+    this.bar = 0;
+    this.nextBar = this.nextTick = this.ctx.currentTime + LEAD[piece];
   }
 
-  // 총성이나 게임 오버의 순간에 음악이 뚝 끊긴다. 다음 화면에서 다시 차오른다
-  cut() {
-    this.ease(this.out.gain, 0, 0.04);
+  // 총성이나 게임 오버의 순간에 음악이 여운까지 뚝 끊긴다
+  cut(time = 0.015) {
+    if (this.piece) this.ease(this.scores[this.piece].bus.gain, 0, time);
+    this.piece = null;
   }
 
   setDanger(danger) {
@@ -92,7 +128,8 @@ export class Music {
   update() {
     const { currentTime: now } = this.ctx;
     if (!this.rain && this.buffers.rain) this.pour();
-    if (!this.buffers.piano || !this.buffers.hall) return;
+    if (this.piece === 'waltz') this.waltz(now);
+    if (this.piece !== 'night' || !this.buffers.piano || !this.buffers.hall) return;
     this.nextBar ??= now + 0.1;
     if (this.nextBar < now + AHEAD) {
       this.playBar(CHORDS[this.bar % CHORDS.length], Math.max(this.nextBar, now + 0.02));
@@ -108,7 +145,67 @@ export class Music {
     }
   }
 
+  // 타이틀의 왈츠. 초침은 한 박에 한 번씩 늘 고르게 간다
+  waltz(now) {
+    if (!this.buffers.box || !this.buffers.second || !this.buffers.crank) return;
+    this.nextTick = Math.max(this.nextTick ?? now, now);
+    while (this.nextTick < now + AHEAD) {
+      this.tick(this.nextTick);
+      this.nextTick += 1;
+    }
+    this.nextBar ??= this.nextTick;
+    if (this.nextBar >= now + AHEAD) return;
+    const at = Math.max(this.nextBar, now + 0.02);
+    const { low, pair, tune, slow = 1 } = WALTZ[this.bar % WALTZ.length];
+    const again = this.bar >= WALTZ.length;
+    this.moan(low, at, 3 * slow);
+    this.tine(low + 12, at, 0.3);
+    pair.forEach((note, i) => [1, 2].forEach((beat) => this.tine(note, at + (beat + i * 0.03) * slow, 0.16)));
+    for (const [beat, note, power] of tune) {
+      this.tine(note, at + beat * slow + Math.random() * 0.025, power * 0.62);
+      if (again) this.tine(note - 12, at + (beat + 0.5) * slow, power * 0.3, -38);
+    }
+    this.nextBar = at + 3 * slow;
+    if (++this.bar % WALTZ.length > 0) return;
+    this.tine(null, this.nextBar + 0.7, 0.3); // 태엽을 다시 감는다
+    // 다음 바퀴는 초침에 맞춰 시작한다
+    this.nextBar = this.nextTick + Math.ceil(this.nextBar + REWIND - this.nextTick);
+  }
+
+  tick(at) {
+    this.ticks = !this.ticks;
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: this.buffers.second, playbackRate: this.ticks ? 0.92 : 0.78 });
+    source.connect(new GainNode(this.ctx, { gain: this.ticks ? 0.2 : 0.15 })).connect(new StereoPannerNode(this.ctx, { pan: 0.45 })).connect(this.parts.clock);
+    source.start(at);
+  }
+
   // ───────────── 악기 ─────────────
+
+  // 오르골 한 음. note 가 없으면 태엽을 감는 소리. 낡아서 음마다 조금씩 어긋나 있다
+  tine(note, at, gain, detune = 0) {
+    const { ctx } = this;
+    const source = note === null
+      ? new AudioBufferSourceNode(ctx, { buffer: this.buffers.crank })
+      : new AudioBufferSourceNode(ctx, { buffer: this.buffers.box, playbackRate: 2 ** ((note - 81) / 12), detune: detune + Math.random() * 16 - 8 });
+    source.connect(new GainNode(ctx, { gain })).connect(new StereoPannerNode(ctx, { pan: note === null ? -0.2 : (note - 72) / 30 })).connect(this.parts.box);
+    source.start(at);
+  }
+
+  // 지하에서 올라오는 듯한 낮은 떨림. 거의 같은 두 음이 부딪쳐 천천히 일렁인다
+  moan(note, at, seconds) {
+    const { ctx } = this;
+    const level = new GainNode(ctx, { gain: 0 });
+    level.gain.setTargetAtTime(0.16, at, 0.7);
+    level.gain.setTargetAtTime(0, at + seconds - 0.5, 0.5);
+    level.connect(this.parts.cellar);
+    const root = note > 45 ? note - 12 : note;
+    for (const [type, jump, cents, gain] of [['sine', 0, 0, 1], ['sine', 0, 22, 0.7], ['triangle', 12, -9, 0.22]]) {
+      const osc = new OscillatorNode(ctx, { type, frequency: hz(root + jump), detune: cents });
+      osc.connect(new GainNode(ctx, { gain })).connect(level);
+      osc.start(at);
+      osc.stop(at + seconds + 3);
+    }
+  }
 
   // 건물이 웅웅거리는 듯한 가장 낮은 음. 필터가 천천히 열렸다 닫힌다
   drone() {

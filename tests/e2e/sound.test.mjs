@@ -1,22 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openGame } from './helpers.mjs';
-
-// 실제로 스피커로 나가는 소리의 크기를 잰다
-const listen = (page) => page.evaluate(async () => {
-  const { sound } = __game;
-  const meter = new AnalyserNode(sound.ctx, { fftSize: 2048 });
-  sound.master.connect(meter);
-  const data = new Float32Array(2048);
-  let loudest = 0;
-  for (let i = 0; i < 25; i++) {
-    await new Promise((r) => setTimeout(r, 40));
-    meter.getFloatTimeDomainData(data);
-    loudest = Math.max(loudest, ...data.map(Math.abs));
-  }
-  sound.master.disconnect(meter);
-  return loudest;
-});
+import { listen, openGame, record } from './helpers.mjs';
 
 test('처음 누른 순간부터 소리가 나고, 음소거하면 조용하고, 다른 창으로 가면 멈춘다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
@@ -72,18 +56,6 @@ test('3D 소리: 층을 옮기면 울리던 소리의 크기와 선명함이 따
   assert.ok(below[0].cutoff > below[1].cutoff * 5 && above[1].cutoff > above[0].cutoff * 5, '다른 층의 소리는 먹먹하다');
   assert.ok(above[0].pan < -0.3 && above[1].pan > 0.3, '왼쪽의 소리는 왼쪽에서, 오른쪽의 소리는 오른쪽에서');
   assert.deepEqual(game.errors, []);
-});
-
-// 울린 소리의 이름을 적어 둔다
-const record = (page) => page.evaluate(() => {
-  const { sound } = __game;
-  const { play } = sound;
-  globalThis.heard = [];
-  sound.play = function (name, ...rest) {
-    const voice = play.call(this, name, ...rest);
-    if (voice) heard.push(name);
-    return voice;
-  };
 });
 
 test('버튼은 커서가 닿을 때와 누를 때 소리가 나고, 옵션에서 소리를 켜도 총성은 나지 않는다', async (t) => {

@@ -537,6 +537,65 @@ const piano = () => {
     + hammer.run(r() * 2 - 1, 420).low * fade(t, 0.02) * 0.5);
 };
 
+// 태엽 오르골의 쇠빗 한 가닥(높은 라, 880Hz). 빠르기를 바꿔 쓴다
+const box = () => {
+  const r = dice(9);
+  const pluck = new Filter(1.2);
+  return draw(2.6, 0.75, (t) => ring(t, [[880, 0.62, 1], [881.9, 0.5, 0.35], [1760, 0.3, 0.13], [5510, 0.05, 0.2], [9240, 0.018, 0.1]]) * rise(t, 0.0015)
+    + pluck.run(r() * 2 - 1, 3200).band * fade(t, 0.003) * 0.5);
+};
+// 오르골의 태엽을 감는 소리: 드르륵, 드르륵
+const crank = () => {
+  const teeth = Array.from({ length: 16 }, (_, n) => [n * 0.052 + (n > 7 ? 0.24 : 0), 0.7 + (n % 8) * 0.05]);
+  return draw(1.3, 0.5, (t) => teeth.reduce((v, [at, k]) => v + ring(t - at, [[1650 * k, 0.006, 0.8], [3100 * k, 0.004, 0.5], [420, 0.008, 0.5]]), 0));
+};
+
+// ───────────── 엔딩의 비와 바람 ─────────────
+
+// 왼쪽과 오른쪽을 따로 만들어 넓게 들리게 한다
+const both = (make) => [make(1), make(2)];
+const air = () => both((side) => {
+  const r = dice(60 + side);
+  return loop(7, 0.9, () => r() * 2 - 1);
+});
+// 길바닥을 때리는 장대비: 솨아아
+const downpour = () => both((side) => {
+  const r = dice(70 + side);
+  const [sheet, street, splash, sway] = [new Filter(0.35), new Filter(0.5), new Filter(1.5), new Filter()];
+  return loop(9, 0.6, () => {
+    const n = r() * 2 - 1;
+    const swell = 1 + sway.run(r() * 2 - 1, 0.5).low * 9;
+    return (sheet.run(n, 3400).band * 1.1 + street.run(n, 700).low * 0.45) * swell + splash.run(r() < 0.006 ? (r() * 2 - 1) * 8 : 0, 2100).band * 0.6;
+  });
+});
+// 젖은 바닥에 무거운 것이 끌린다. 걸렸다 미끄러지기를 되풀이한다
+const drag = (seed) => {
+  const r = dice(80 + seed);
+  const [grit, wet, slip] = [new Filter(0.9), new Filter(2), new Filter()];
+  return draw(2, 0.7, (t) => {
+    const n = r() * 2 - 1;
+    const stick = Math.max(0, 0.35 + slip.run(r() * 2 - 1, 9).low * 14);
+    return (grit.run(n, 330 + 130 * Math.sin(t * 5)).band + wet.run(n, 1300).band * 0.12) * stick * Math.sin(Math.PI * Math.min(1, t / 2)) ** 0.7;
+  });
+};
+// 탄피가 바람에 굴러 부딪힌다
+const casing = () => {
+  const r = dice(90);
+  const taps = [0, 0.13, 0.22, 0.29, 0.52, 0.58].map((at) => [at, between(r, 0.9, 1.1), between(r, 0.3, 1)]);
+  return draw(1, 0.5, (t) => taps.reduce((v, [at, k, g]) => v + ring(t - at, [[3900 * k, 0.05, 1], [6350 * k, 0.03, 0.6], [8900 * k, 0.02, 0.4]]) * g, 0));
+};
+// 바람에 펄럭이는 종이
+const flutter = (seed) => {
+  const r = dice(95 + seed);
+  const [leaf, crease] = [new Filter(0.6), new Filter(1.4)];
+  let phase = 0;
+  return draw(1.4, 0.6, (t) => {
+    phase += (11 + 7 * Math.sin(t * 6 + seed)) / RATE;
+    const flap = Math.abs(Math.sin(Math.PI * phase)) ** 5;
+    return (leaf.run(r() * 2 - 1, 2600).band * flap + crease.run(r() < 0.004 ? (r() * 2 - 1) * 6 : 0, 4200).band * 0.5) * Math.sin(Math.PI * Math.min(1, t / 1.4));
+  });
+};
+
 // 울림. 소리를 이 파형에 겹치면 그 공간에서 난 것처럼 들린다
 function space(seed, seconds, time, bright) {
   return [0, 1].map((side) => {
@@ -564,6 +623,8 @@ export const RECIPES = {
   groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
   spray1: () => spray(1), spray2: () => spray(2), spray3: () => spray(3), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
   boom: () => boom(1), shutter: () => shutter(1), charge: () => charge(1), thunder1: () => thunder(1), thunder2: () => thunder(2),
+  box, crank, air, downpour, drag1: () => drag(1), drag2: () => drag(2), casing, flutter1: () => flutter(1), flutter2: () => flutter(2),
+  hinge1: () => creak(7, 78, 1.5), hinge2: () => creak(8, 61, 2), mast: () => creak(9, 112, 1.8),
   swoop: () => swoop(1), gateFall: () => gateFall(1), gateSlam: () => gateSlam(1),
   descend: () => descend(1), toll, second, elevator,
   phone, printer: () => printer(1), paper1: () => paper(1), paper2: () => paper(2), chair: () => creak(1, 62, 0.5), wood: () => creak(2, 31, 0.9),

@@ -1,6 +1,7 @@
-// 소리를 들려주는 곳. 파형은 synth.js, 배경 음악은 music.js, 사무실에서 가끔 나는 소리는 ambience.js 가 맡는다.
+// 소리를 들려주는 곳. 파형은 synth.js, 배경 음악은 music.js, 사무실에서 가끔 나는 소리는 ambience.js, 엔딩의 비와 바람은 aftermath.js 가 맡는다.
 // 귀는 지금 보고 있는 층 한가운데에 있다. 그 층의 소리는 크고 또렷하고, 바로 위아래 층은 작고 먹먹하고, 그보다 먼 층은 들리지 않는다.
 // 난 자리에 따라 좌우와 위아래에서 들린다.
+import { Aftermath } from './aftermath.js';
 import { FLOOR, ROOMS } from './config.js';
 import { Music } from './music.js';
 import { load, loadNumber, save } from './storage.js';
@@ -17,7 +18,7 @@ const SCENES = {
   guide: { world: 0.3, veil: 900 },
   playing: { world: 1, veil: 18000 },
   pause: { world: 0.2, veil: 420 },
-  result: { world: 0, veil: 420 },
+  silence: { world: 0, veil: 420 }, // START 를 쏜 뒤와 엔딩. 건물의 소리도 음악도 없다
 };
 const ROAR_PITCH = [0.82, 1.06, 0.92, 1.24, 1.16, 0.97, 0.76]; // 괴물마다 목소리의 높낮이가 다르다
 
@@ -41,6 +42,7 @@ export class Sound {
     this.spots = new Set();
     this.shots = [];
     this.charges = new Map(); // 폭주를 모으는 괴물 → 그 소리
+    this.aftermath = new Aftermath(this);
     this.prepare();
   }
 
@@ -139,6 +141,7 @@ export class Sound {
 
   scene(name) {
     if (!SCENES[name] || name === this.music?.now) return;
+    this.aftermath.stop();
     if (name !== this.stage && !(name === 'playing' && this.stage === 'pause') && name !== 'pause') this.clear();
     this.stage = name;
     if (!this.ctx) return;
@@ -150,8 +153,8 @@ export class Sound {
   }
 
   // 울리고 있는 건물 안 소리를 모두 거둔다
-  clear() {
-    for (const spot of this.spots) this.silence(spot);
+  clear(time) {
+    for (const spot of this.spots) this.silence(spot, time);
     this.charges.clear();
   }
 
@@ -159,6 +162,7 @@ export class Sound {
   listen(floor) {
     if (!this.ctx) return;
     this.music.update();
+    this.aftermath.update();
     if (floor === this.ear) return;
     this.ear = floor;
     for (const spot of this.spots) this.tune(spot);
@@ -273,15 +277,12 @@ export class Sound {
     if (kind === 'human') this.play('toll', this.front, { gain: 0.32, rate: 1.19, delay: 0.12 }); // 쏘면 안 될 사람을 쐈다
   }
 
-  // 타이틀의 START 버튼을 쏜다. 플라스틱이 깨지고, 차단기가 내려가 사무실이 조용해지고, 모니터까지 꺼진다
+  // 타이틀의 START 버튼을 쏜다. 음악과 사무실 소리가 그 순간 모두 끊기고 총성만 남는다
   bang() {
     this.music?.cut();
+    this.clear(0.015);
+    this.hush();
     this.shot(1.1);
-    this.play('skull', this.front, { gain: 0.5, rate: 1.5, delay: 0.03 });
-    this.play('space', this.front, { gain: 0.6, rate: 0.6, delay: 0.09 });
-    this.play('powerDown', this.front, { gain: 0.9, delay: 0.46 });
-    this.play('flicker2', this.front, { gain: 0.3, rate: 0.8, delay: 0.66 });
-    setTimeout(() => this.clear(), 460);
   }
 
   // ───────────── 괴물과 직원 ─────────────
@@ -401,6 +402,16 @@ export class Sound {
 
   gateSlam() {
     this.play('gateSlam', this.front, { gain: 1 });
+  }
+
+  // 건물의 소리와 음악이 모두 멎는다
+  hush() {
+    this.scene('silence');
+  }
+
+  // 엔딩 일러스트가 떠오를 때 그 그림의 비와 바람만 들려온다
+  scenery(art) {
+    this.aftermath.start(art);
   }
 
   // 버튼에 커서가 닿는 소리, 누르는 소리, 종이를 넘기는 소리

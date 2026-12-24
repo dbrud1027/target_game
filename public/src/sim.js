@@ -47,7 +47,7 @@ function addFloor(s) {
   });
   const { seats, spots: standing } = ROOMS[room];
   const spots = [...shuffled(s, seats.map(([x]) => x)), ...shuffled(s, standing)]; // 의자부터 채운다
-  const staff = intBetween(s, RULES.staffMin, RULES.staffMax);
+  const staff = intBetween(s, ...s.params.staff);
   for (let n = 0; n < staff; n++) addHuman(s, index, spots[n]);
 }
 
@@ -139,16 +139,16 @@ function finish(s, reason) {
 function nextLevel(s) {
   for (const m of s.actors.filter((a) => a.type === 'monster')) removeActor(s, m, 'dawn');
   s.corpses = [];
+  s.params = s.tune(s.params.level + 1);
   for (const a of s.actors) {
     leaveTalk(s, a);
     Object.assign(a, { infection: null, state: 'work', timer: random(s) * 3, goal: null, shake: 0, lift: 0, bolt: 0 });
   }
   for (const f of s.floors) {
     Object.assign(f, { status: 'open', cover: 0, timer: 0, devastated: false, culprit: null, lastKiller: null });
-    const missing = intBetween(s, RULES.staffMin, RULES.staffMax) - s.actors.filter((a) => a.floor === f.index).length;
+    const missing = intBetween(s, ...s.params.staff) - s.actors.filter((a) => a.floor === f.index).length;
     for (let i = 0; i < missing; i++) chooseTask(s, addHuman(s, f.index, FLOOR.stairX + i * 14));
   }
-  s.params = s.tune(s.params.level + 1);
   while (s.floors.length < s.params.floors) addFloor(s);
   Object.assign(s, { phase: 'build', buildLeft: RULES.buildTime, time: 0, mistakes: 0, nextInfection: s.params.firstInfection });
   emit(s, 'levelUp', { level: s.params.level, floor: s.floors.length - 1 });

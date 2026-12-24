@@ -39,3 +39,31 @@ export async function openGame({ params = '', width = 1920, height = 1080, befor
     },
   };
 }
+
+// 실제로 스피커로 나가는 소리의 크기를 잰다
+export const listen = (page) => page.evaluate(async () => {
+  const { sound } = __game;
+  const meter = new AnalyserNode(sound.ctx, { fftSize: 2048 });
+  sound.master.connect(meter);
+  const data = new Float32Array(2048);
+  let loudest = 0;
+  for (let i = 0; i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 40));
+    meter.getFloatTimeDomainData(data);
+    loudest = Math.max(loudest, ...data.map(Math.abs));
+  }
+  sound.master.disconnect(meter);
+  return loudest;
+});
+
+// 울린 소리의 이름을 적어 둔다
+export const record = (page) => page.evaluate(() => {
+  const { sound } = __game;
+  const { play } = sound;
+  globalThis.heard = [];
+  sound.play = function (name, ...rest) {
+    const voice = play.call(this, name, ...rest);
+    if (voice) heard.push(name);
+    return voice;
+  };
+});

@@ -237,7 +237,7 @@ export class Director {
   updateDanger(dt, game) {
     const sick = game.actors.filter((a) => a.infection).length;
     const threats = monstersAlive(game) + sick * 0.4;
-    const crowd = staffAlive(game) / (game.floors.length * RULES.staffMin);
+    const crowd = staffAlive(game) / (game.floors.length * game.params.staff[0]);
     let goal = threats / 4 + clamp(0.6 - crowd) + (timeLeft(game) < 15 ? 0.25 : 0);
     if (game.phase === 'build') goal = 0;
     this.danger = easeTo(this.danger, clamp(goal), 2.5, dt);

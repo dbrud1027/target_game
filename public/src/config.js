@@ -11,8 +11,8 @@ export const FLOOR = { w: 540, h: 180, base: 14, stairX: 24, roomLeft: 60, roomR
 export const RULES = {
   startFloors: 3,
   floorsPerLevel: 1,
-  staffMin: 5,
-  staffMax: 8,
+  staffFirst: [2, 2], // 레벨 1의 층마다 직원 수. 적어서, 아무 조작도 하지 않으면 시간이 끝나기 전에 전멸한다
+  staff: [5, 8], // 레벨 2부터 층마다 직원 수
   mistakesToLose: 3, // 레벨이 오르면 0으로 돌아간다
   monsterRange: 1, // 변한 층에서 위아래로 몇 층까지 오갈 수 있는지
   timeStart: 40,
@@ -73,6 +73,7 @@ export function levelParams(level) {
     level,
     floors: RULES.startFloors + (level - 1) * RULES.floorsPerLevel,
     duration: Math.min(RULES.timeMax, RULES.timeStart + (level - 1) * RULES.timePerLevel),
+    staff: level === 1 ? RULES.staffFirst : RULES.staff,
     firstInfection: 1.5,
     infectEvery: [interval * 0.7, interval * 1.3],
     rush: [1.25, 0.65], // 레벨 시작과 끝의 감염 간격 배율. 끝날수록 몰아친다
