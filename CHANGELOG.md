@@ -2,6 +2,57 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 20:22 · 디자인 1차 시안과 작업·검증 영수증 추가
+
+- 직원 남녀 14동작, 괴물 7종 6동작, 배경 7곳, 네온 파란 핏자국, 그림자 효과, 셔터, 도시 배경 (GPT-6.3 Astra 로 제작)
+- 움직임과 조명을 바꿔 보는 시안 페이지 art/preview.html
+- 피드백 전이라 게임에는 아직 적용하지 않음
+- 더미 버전의 작업·검증 영수증 RECEIPT.md
+- 파일
+  - 수정: `.gitignore`
+  - 수정: `CLAUDE.md`
+  - 추가: `RECEIPT.md`
+  - 추가: `art/build.py`
+  - 추가: `art/generate.mjs`
+  - 추가: `art/pixelize.py`
+  - 추가: `art/preview.html`
+  - 추가: `art/prompts.mjs`
+  - 추가: `art/sprites/city.png`
+  - 추가: `art/sprites/fx_blood.png`
+  - 추가: `art/sprites/fx_shadow.png`
+  - 추가: `art/sprites/m_archive.png`
+  - 추가: `art/sprites/m_archive_glow.png`
+  - 추가: `art/sprites/m_executive.png`
+  - 추가: `art/sprites/m_executive_glow.png`
+  - 추가: `art/sprites/m_lounge.png`
+  - 추가: `art/sprites/m_lounge_glow.png`
+  - 추가: `art/sprites/m_meeting.png`
+  - 추가: `art/sprites/m_meeting_glow.png`
+  - 추가: `art/sprites/m_office.png`
+  - 추가: `art/sprites/m_office_glow.png`
+  - 추가: `art/sprites/m_pantry.png`
+  - 추가: `art/sprites/m_pantry_glow.png`
+  - 추가: `art/sprites/m_server.png`
+  - 추가: `art/sprites/m_server_glow.png`
+  - 추가: `art/sprites/room_archive.png`
+  - 추가: `art/sprites/room_archive_glow.png`
+  - 추가: `art/sprites/room_executive.png`
+  - 추가: `art/sprites/room_executive_glow.png`
+  - 추가: `art/sprites/room_lounge.png`
+  - 추가: `art/sprites/room_lounge_glow.png`
+  - 추가: `art/sprites/room_meeting.png`
+  - 추가: `art/sprites/room_meeting_glow.png`
+  - 추가: `art/sprites/room_office.png`
+  - 추가: `art/sprites/room_office_glow.png`
+  - 추가: `art/sprites/room_pantry.png`
+  - 추가: `art/sprites/room_pantry_glow.png`
+  - 추가: `art/sprites/room_server.png`
+  - 추가: `art/sprites/room_server_glow.png`
+  - 추가: `art/sprites/shutter.png`
+  - 추가: `art/sprites/sprites.js`
+  - 추가: `art/sprites/staff.png`
+  - 추가: `art/sprites/staff_glow.png`
+
 ## 2026-12-24 20:13 · 확대 비율에 따라 정밀 휠 한 칸이 무시되던 문제 수정
 
 - 브라우저가 휠 조각의 소수점을 버려 80% 확대 등에서 한 칸이 모자라던 것을 보정
