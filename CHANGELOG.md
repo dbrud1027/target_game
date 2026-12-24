@@ -2,6 +2,22 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 19:20 · 실제 브라우저 테스트와 한 번에 돌리는 검증 명령 추가
+
+- 크롬에서 휠·클릭·전체화면·레벨 진행을 자동 확인
+- npm run verify: 규칙·브라우저·재현성 검사를 함께 실행
+- 파일
+  - 추가: `package-lock.json`
+  - 수정: `package.json`
+  - 수정: `play.bat`
+  - 수정: `public/src/skin.js`
+  - 추가: `scripts/verify.mjs`
+  - 추가: `tests/baseline.json`
+  - 추가: `tests/e2e/flow.test.mjs`
+  - 추가: `tests/e2e/helpers.mjs`
+  - 추가: `tests/e2e/scroll.test.mjs`
+  - 추가: `tests/e2e/shooting.test.mjs`
+
 ## 2026-12-24 19:17 · 플레이 화면과 괴물 체력·폭주 스킬 추가
 
 - 전체화면, 휠 층 이동, 조준경, HUD, 결과 화면을 더미 그림으로 구현

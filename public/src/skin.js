@@ -123,7 +123,7 @@ const FURNITURE = {
 export function room(ctx, floor, time) {
   const { id, name, spots } = ROOMS[floor.room];
   rect(ctx, WALLS[id], 0, 0, FLOOR.w, FLOOR.h);
-  rect(ctx, 'rgb(255 255 255 / .05)', FLOOR.stairX + 24, 0, FLOOR.w, 40);
+  rect(ctx, 'rgb(255 255 255 / .05)', 0, 0, FLOOR.w, 40);
   for (let x = 95; x < FLOOR.w - 50; x += 130) rect(ctx, floor.devastated ? '#5c1f1c' : '#fff3c9', x, 12, 50, 4);
   FURNITURE[id](ctx, spots, time);
 
