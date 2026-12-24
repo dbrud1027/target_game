@@ -2,6 +2,22 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-25 00:50 · 윈도우용 exe 만들기 추가
+
+- npm run exe 로 dist/OVERTIME.exe 하나를 만든다. 설치와 인터넷 없이 더블클릭으로 실행되고, 창을 닫으면 함께 끝난다
+- 엣지와 크롬에서 켜기, 플레이, 기록 저장, 두 번 실행, 종료를 확인했다. exe 는 용량 때문에 저장소에 올리지 않는다
+- 타이틀 속 괴물의 눈과 조준점으로 아이콘을 만들었다
+- 파일
+  - 수정: `.gitignore`
+  - 수정: `CLAUDE.md`
+  - 추가: `desktop/build.mjs`
+  - 추가: `desktop/icon.ico`
+  - 추가: `desktop/icon.py`
+  - 추가: `desktop/launcher.cs`
+  - 수정: `package.json`
+  - 추가: `public/icon.png`
+  - 수정: `public/index.html`
+
 ## 2026-12-25 00:42 · 레벨 1 직원을 층마다 3명으로
 
 - 레벨 1(2명)과 레벨 2(5~8명)의 인원 차이가 너무 크게 느껴져서 층마다 3명, 총 9명으로 늘렸다

@@ -11,6 +11,7 @@
     "start": "node scripts/server.mjs --open",
     "test": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "node --test \"tests/e2e/*.test.mjs\"",
+    "exe": "node desktop/build.mjs",
     "balance": "node scripts/balance.mjs",
     "verify": "node scripts/verify.mjs",
     "setup": "git config core.hooksPath .githooks",
