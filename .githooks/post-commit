@@ -1,0 +1,9 @@
+#!/bin/sh
+# 커밋할 때마다 깃허브로 올린다. 실패해도 커밋은 남고, 다음 커밋 때 함께 올라간다.
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+git remote get-url origin >/dev/null 2>&1 || exit 0
+if git push --quiet -u origin "$branch"; then
+  echo "[푸시 완료] origin/$branch"
+else
+  echo "[푸시 실패] 커밋은 저장됐습니다. 네트워크나 깃허브 로그인을 확인한 뒤 'git push' 를 실행하세요." >&2
+fi

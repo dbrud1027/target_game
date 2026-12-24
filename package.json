@@ -1,0 +1,17 @@
+{
+  "name": "target-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "야근하던 직원이 괴물로 변하는 회사 건물을 멀리서 지키는 스나이퍼 게임",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/server.mjs --open",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "node --test tests/e2e/*.test.mjs",
+    "balance": "node scripts/balance.mjs",
+    "verify": "node scripts/verify.mjs",
+    "setup": "git config core.hooksPath .githooks",
+    "save": "node scripts/save.mjs"
+  }
+}
