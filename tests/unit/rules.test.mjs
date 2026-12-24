@@ -16,13 +16,13 @@ test('건물은 3층에서 시작해 레벨마다 한 층씩 늘고, 시설 7종
   }
 });
 
-test('버티는 시간은 1분에서 시작해 5분을 넘지 않는다', () => {
-  assert.equal(levelParams(1).duration, 60);
+test('버티는 시간은 40초에서 시작해 레벨마다 20초씩 늘고 5분을 넘지 않는다', () => {
+  assert.equal(levelParams(1).duration, 40);
   for (let level = 2; level <= 30; level++) {
     assert.ok(levelParams(level).duration >= levelParams(level - 1).duration);
     assert.ok(levelParams(level).duration <= 300);
   }
-  assert.equal(levelParams(9).duration, 300);
+  assert.deepEqual([2, 3, 13, 14, 30].map((level) => levelParams(level).duration), [60, 80, 280, 300, 300]);
 });
 
 test('층마다 직원은 5~8명이고, 5명과 8명이 모두 실제로 나온다', () => {

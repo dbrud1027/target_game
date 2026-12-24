@@ -30,6 +30,8 @@ test('클릭으로 괴물을 잡고, 사람을 3번 쏘면 GAME OVER 화면이 �
     assert.equal(await game.state(() => __game.screen), 'playing');
     const id = await game.state(() => {
       const s = __game.state;
+      // 자리를 알아내고 클릭하는 사이에 걸어가 버리지 않게 세워 둔다
+      for (const a of s.actors) if (a.floor === 1) Object.assign(a, { state: 'work', timer: 99, goal: null, partner: null });
       const alone = (a) => !s.actors.some((b) => b !== a && b.floor === a.floor && Math.abs(b.x - a.x) < 16);
       return s.actors.find((a) => a.floor === 1 && alone(a)).id;
     });

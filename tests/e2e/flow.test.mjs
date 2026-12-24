@@ -16,7 +16,7 @@ test('항상 레벨 1에서 시작하고, 버티면 화면이 끊기지 않고 �
 
   await page.goto(`${game.origin}/?debug=1&windowed=1`);
   await game.start();
-  for (const [level, floors, duration] of [[2, 4, 90], [3, 5, 120]]) {
+  for (const [level, floors, duration] of [[2, 4, 60], [3, 5, 80]]) {
     await game.state(() => {
       __game.state.nextInfection = Infinity;
       __game.state.time = __game.state.params.duration - 0.05;

@@ -15,8 +15,8 @@ export const RULES = {
   staffMax: 8,
   mistakesToLose: 3, // 레벨이 오르면 0으로 돌아간다
   monsterRange: 1, // 변한 층에서 위아래로 몇 층까지 오갈 수 있는지
-  timeStart: 60,
-  timePerLevel: 30,
+  timeStart: 40,
+  timePerLevel: 20,
   timeMax: 300,
   buildTime: 3.2, // 레벨이 오를 때 새 층이 내려와 쌓이는 시간
 };
@@ -64,7 +64,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function levelParams(level) {
   // heat: 레벨 1에서 0, 오를수록 1에 가까워진다.
   const heat = 1 - 1 / (1 + (level - 1) * 0.16);
-  // 버티는 시간은 레벨 9(5분)에서 멈추는데 직원은 계속 늘어나므로, 그 뒤로는 감염을 더 빠르게 해 난이도를 이어 간다.
+  // 버티는 시간은 레벨 14(5분)에서 멈추지만 직원은 계속 늘어난다. 레벨 9를 넘기면 감염을 더 빠르게 해 난이도를 이어 간다.
   const squeeze = 1 + Math.max(0, level - 9) * 0.14;
   const interval = lerp(4.6, 1.2, heat) / squeeze; // 감염 간격. 레벨 1: 4.6초, 5: 3.3초, 9: 2.7초, 15: 1.2초
   const toughness = 4 + Math.min(9, Math.floor((level - 1) * 0.7)); // 레벨 1: 4 (머리 2발·몸통 4발), 최대 13

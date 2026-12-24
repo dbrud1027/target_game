@@ -12,25 +12,36 @@ test('START 를 누르면 누른 자리에 총알 자국이 남고, 1초쯤 뒤 
     const box = await page.locator('#start').boundingBox();
     assert.ok(Math.abs(box.x + box.width / 2 - 960) < 2, '버튼은 가로 한가운데');
     const at = { x: box.width * 0.7, y: box.height * 0.5 };
-    // 총알 자국이 실제로 그려지는지 버튼 그림의 달라진 화소로 확인한다
-    const pixels = () => page.evaluate(({ x, y, width, height }) => [...document.getElementById('stage').getContext('2d').getImageData(x, y, width, height).data], box);
     await page.mouse.move(box.x + at.x, box.y + at.y);
     await page.waitForTimeout(80);
-    const before = await pixels();
-    const began = Date.now();
+    // 총알 자국이 실제로 그려지는지 버튼 그림의 달라진 화소로 확인한다.
+    // 연출이 1초면 끝나므로, 컴퓨터가 바빠도 때를 놓치지 않게 비교와 시간 재기를 페이지 안에서 한다
+    await page.evaluate(({ x, y, width, height }) => {
+      const read = () => document.getElementById('stage').getContext('2d').getImageData(x, y, width, height).data;
+      const before = read();
+      const seen = (window.seen = {});
+      const watch = () => {
+        const { screen, title } = __game;
+        if (title.shot) seen.began ??= performance.now();
+        if (title.shot?.age > 0.25 && !seen.mark) {
+          Object.assign(seen, { mark: [title.shot.x, title.shot.y], screen, changed: read().filter((v, i) => Math.abs(v - before[i]) > 40).length });
+        }
+        if (screen === 'guide') seen.took = performance.now() - seen.began;
+        else requestAnimationFrame(watch);
+      };
+      watch();
+    }, box);
     if (press === 'click') await page.mouse.click(box.x + at.x, box.y + at.y);
     else {
       await page.focus('#start');
       await page.keyboard.press('Enter');
     }
-    await page.waitForFunction(() => __game.title.shot?.age > 0.25);
-    const after = await pixels();
-    assert.ok(after.filter((v, i) => Math.abs(v - before[i]) > 40).length > 1500, '버튼에 자국이 보인다');
-    marks.push(await page.evaluate(() => [__game.title.shot.x, __game.title.shot.y]));
-    assert.equal(await game.state(() => __game.screen), 'title', '자국을 보여 주는 동안은 아직 타이틀');
-    await page.waitForFunction(() => __game.screen === 'guide');
-    const took = Date.now() - began;
-    assert.ok(took > 700 && took < 2500, `넘어가는 데 ${took}ms`);
+    await page.waitForFunction(() => window.seen.took);
+    const seen = await page.evaluate(() => window.seen);
+    assert.ok(seen.changed > 1500, '버튼에 자국이 보인다');
+    assert.equal(seen.screen, 'title', '자국을 보여 주는 동안은 아직 타이틀');
+    assert.ok(seen.took > 700 && seen.took < 2500, `넘어가는 데 ${seen.took}ms`);
+    marks.push(seen.mark);
     await page.click('#guide-start');
     await page.keyboard.press('Escape');
     await page.click('#pause-quit');
@@ -114,6 +125,7 @@ test('옵션: 타이틀과 일시정지에서 열리고, 바꾼 값은 바로 �
   assert.deepEqual(await values(), [1.5, '65%', '꺼짐', '꺼짐']);
   await page.click('#opt-reset');
   assert.deepEqual(await values(), [1, '70%', '켜짐', '켜짐']);
+  assert.equal(await page.textContent('#opt-close'), '저장');
   await page.click('#opt-close');
   assert.equal(await game.state(() => __game.screen), 'pause', '일시정지에서 열었으면 일시정지로 돌아간다');
   assert.deepEqual(game.errors, []);
@@ -151,4 +163,38 @@ test('글자는 모두 갈무리 픽셀 폰트로 나온다', async (t) => {
   }));
   assert.deepEqual(loaded, ['Galmuri9 보통 loaded', 'Galmuri11 보통 loaded', 'Galmuri11 굵게 loaded', 'Galmuri14 보통 loaded']);
   assert.deepEqual(plain, []);
+});
+
+test('마우스를 붙잡지 못하는 창에서도 옵션에서 고른 감도가 게임에 적용된다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  const at = () => page.evaluate(() => [__game.aim.x, __game.aim.y]);
+  const choose = async (value) => {
+    await page.keyboard.press('Escape');
+    await page.click('#pause-options');
+    await page.fill('#opt-sensitivity', String(value));
+    await page.click('#opt-close');
+    await page.click('#resume');
+    await page.waitForTimeout(400); // 시작 직후에는 클릭이 잠겨 있다
+    await page.mouse.move(960, 540);
+  };
+  await game.start();
+  for (const value of [0.5, 2]) {
+    await choose(value);
+    const [x, y] = await at();
+    await page.mouse.move(1060, 580);
+    const moved = await at();
+    assert.deepEqual(moved, [x + 100 * value, y + 40 * value], `감도 ${value}배`);
+    const { shots } = await game.state(() => ({ shots: __game.state.shots }));
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.deepEqual([await at(), await game.state(() => __game.state.shots)], [moved, shots + 1], '쏘는 순간 조준점이 튀지 않는다');
+    // 네 구석까지 모두 겨눌 수 있다
+    for (const [px, py] of [[1919, 1079], [0, 0], [1919, 0], [0, 1079]]) {
+      await page.mouse.move(px, py, { steps: 25 });
+      assert.deepEqual((await at()).map(Math.round), [px, py]);
+    }
+  }
+  assert.deepEqual(game.errors, []);
 });

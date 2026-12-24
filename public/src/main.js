@@ -325,9 +325,9 @@ document.addEventListener('pointerlockchange', () => {
   if (performance.now() - startedAt < 1000) holdMouse(false);
   else pause();
 });
-addEventListener('pointermove', (e) => {
-  aim.move(e, { left: 0, right: innerWidth - 1, top: view?.top ?? 0, bottom: innerHeight - 1 - (view?.top ?? 0) });
-});
+const moveAim = (e) =>
+  aim.move(e, { left: 0, right: innerWidth - 1, top: view?.top ?? 0, bottom: innerHeight - 1 - (view?.top ?? 0) }, screen === 'playing');
+addEventListener('pointermove', moveAim);
 addEventListener(
   'wheel',
   (e) => {
@@ -340,8 +340,7 @@ addEventListener(
 canvas.addEventListener('mousedown', (e) => {
   if (screen !== 'playing' || e.button !== 0 || performance.now() < armedAt) return;
   if (!aim.locked) {
-    aim.x = e.clientX;
-    aim.y = e.clientY;
+    moveAim(e);
     holdMouse(false);
   }
   if (aim.y < view.top || aim.y > view.top + VIEW.h * view.scale) return; // 화면 밖 검은 띠
