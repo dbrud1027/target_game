@@ -19,6 +19,16 @@ const FACES = {
   face: `FACE: extremely minimal: two small matte black eyes, each 1 pixel wide and 2 pixels tall, and a one or two pixel muted mouth. NO nose, NO eyebrows, NO catch-light, NO eye-white, nothing else.`,
 };
 
+// 타이틀 화면. 글자가 들어가는 그림이 있어 STYLE 의 '글자 금지'를 뺀 화풍을 따로 쓴다
+const TITLE_STYLE = STYLE.replace(/No text.*$/s, 'No watermark, no frame, no grid lines.');
+const TITLE_SCENE = `Create the TITLE SCREEN illustration of a quiet horror game called Overtime, 16:9, as one finished lineless pixel art scene.
+Setting: a dark open-plan company office late at night. DOZENS of office workers (at least 24, in several rows of desks receding into the distance) sit at their desks working silently, all alike: black hair, pale faces with no eyes, nose or mouth, near-black suits, some women with ponytails. Their monitors are the main light: small cold blue rectangles that rim their heads and shoulders.
+The story of the picture: ONE exhausted worker is near the big window, shoulders dropped, head hanging, arms limp. In the dark window glass, the place where this worker's reflection should be shows the black silhouette of a towering MONSTER instead: hunched, long clawed arms, thin smoke-like tendrils, one round glowing white eye with a small icy-blue pupil. It clearly mirrors the worker's tired pose and stands exactly where the reflection belongs, much bigger than the worker. Nobody else notices.
+Colour: greys down to true black with strong contrast, cold blue monitor light, pale window moonlight. No red, no blood, no saturated blue areas other than the monitors. Slightly sad and beautiful rather than gory.
+Absolutely no text, letters, numbers or logos anywhere, monitors show only plain light bars.`;
+const TITLE_GRID = 'The whole picture must read as a grid of 960 x 540 big pixels, each exactly 4 real pixels wide.';
+const LOGO = `Create a game LOGO: the single word OVERTIME in capital letters, spelled exactly O-V-E-R-T-I-M-E, on one line, perfectly readable, as lineless pixel art lettering for a quiet horror game about office workers who turn into shadow monsters at night. Flat front view, centred, filling about 90% of the width. No other words, no tagline.`;
+
 export const PROMPTS = {
   staff_base: {
     size: '1536x1024', refs: ['raw:guide_staff'],
@@ -45,12 +55,11 @@ Row 1: 1 standing idle, arms relaxed; 2 walking, right leg forward; 3 walking, l
 Row 2: 6 talking, one hand raised; 7 running away in panic, leaning forward, long stride; 8 running, opposite stride; 9 frozen in terror, knees bent, both hands clutching the head; 10 lifted into the air by an unseen grip, legs dangling, arms flailing.
 Row 3: 11 lifted into the air, legs kicking the other way; 12 feeling sick: hunched, one hand on the forehead, the skin turned ashen grey with two or three thin black veins; 13 possessed: standing with the back arched and head tilted back, two glowing pure white eyes have opened in the face and black liquid runs down from them; 14 transforming: jagged black shadow spikes bursting from back and shoulders and swallowing the upper body, two glowing pure white eyes in the dark; 15 lying collapsed on the floor on the side, limp, drawn horizontally.`,
   }])),
-  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}_face`, {
-    size: '2880x2160', refs: [`raw:staff_${who}_blank`, 'raw:staff_base'],
-    prompt: `The first attached picture is a sprite sheet of a faceless ${who}. Redraw the same sheet with every pose, position, size, outline and colour unchanged, and add only a minimal face wherever the face is visible. The second picture shows the face style on figure ${who === 'man' ? 3 : 4}.
-${FACES.face}
-In the panic, frozen and lifted poses the mouth is a small open dark dot. Lying collapsed: eyes closed as two short dark lines. Leave the possessed and transforming poses (white eyes) exactly as they are.
-Do not enlarge the heads, do not add folds, highlights or shading.
+  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}_vline`, {
+    size: '2880x2160', refs: [`raw:staff_${who}_blank`],
+    prompt: `The attached picture is an approved sprite sheet of a faceless ${who}. Redraw the same sheet with every pose, position, size, outline, hairstyle and colour unchanged. Change ONE thing only: the shape of the pale face.
+The face becomes a slim, elegant V-LINE: full width at the cheekbones just below the fringe, then both sides taper smoothly in clear steps down to a small, narrow, pointed chin only 2 big pixels wide. The jaw is slender and delicate, no square jaw, no round cheeks, no heavy lower face. Where the head is tilted or lying down, the chin points along the tilt of the head. Remove the pale pixels that fall outside the new contour, do not lengthen the face and do not make the head bigger.
+The faces stay completely empty: no eyes, no nose, no mouth. Leave the ashen, possessed (white eyes) and transforming heads with the same marks as before, only with the slimmer jaw.
 ${STYLE}
 Each big pixel is about 9 real pixels wide.
 ${FLAT}`,
@@ -136,6 +145,81 @@ Bottom row, a shockwave of shadow erupting from the floor, four frames: 1 black 
 Colour: greys and black with a slight cold blue tint; the moon is pale grey-blue. No ground, no people.
 ${STYLE}
 The whole picture must read as a grid of 640 x 360 big pixels, each 6 real pixels wide.`,
+  },
+  title_1: {
+    size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
+    prompt: `${TITLE_SCENE}
+Composition: seen from the back of the office, straight and symmetrical. Rows of seated workers from behind fill the lower half in perspective, their monitors glowing. The far wall is one huge floor-to-ceiling window onto a sleeping city. The exhausted worker stands alone in the centre aisle right in front of the glass, small, seen from behind; the monster reflection fills the middle of the window above and around them.
+Keep the upper quarter of the picture calm and dark (plain ceiling and night sky) so that a logo can be placed there.
+${TITLE_STYLE}
+${TITLE_GRID}`,
+  },
+  title_2: {
+    size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
+    prompt: `${TITLE_SCENE}
+Composition: seen from the side at eye level. The long window wall takes the right half of the picture, in slight perspective. The exhausted worker sits slumped at the last desk beside the glass on the right, head in one hand, large in the foreground, in profile facing the window. Their monstrous reflection looms in the glass directly in front of them, leaning down towards them, face to face. Rows of the other workers and their monitors recede into the dark on the left.
+Keep the left upper half calm and dark (plain ceiling with a few dead lamps) so that a logo can be placed there.
+${TITLE_STYLE}
+${TITLE_GRID}`,
+  },
+  title_3: {
+    size: '3840x2160', refs: ['raw:room_office', 'raw:staff_base', 'raw:m_office'],
+    prompt: `${TITLE_SCENE}
+Composition: seen from OUTSIDE the building at night, as a distant sniper would see it, looking straight at one storey through a wide row of tall window panes; dark concrete facade above and below, light rain in front. Behind the glass the rows of workers and glowing monitors fill the office from left to right. The exhausted worker stands at the glass in the right third, forehead leaning on the pane, one palm on it. The window panes beside and above them carry the huge black monster silhouette, as if their own shadow and reflection had grown over the whole glass.
+Keep the dark facade in the upper third plain so that a logo can be placed there.
+${TITLE_STYLE}
+${TITLE_GRID}`,
+  },
+  logo_1: {
+    size: '3840x1280', refs: ['raw:room_office'],
+    prompt: `${LOGO}
+Idea: a dying fluorescent office sign. Tall, narrow, condensed letters built from straight pale-white tube lamps, evenly lit cold white with a faint pale-blue edge; the letter R is switched off and only dark grey glass; the last E hangs slightly tilted on one cable.
+${TITLE_STYLE}
+Each big pixel is exactly 8 real pixels wide.
+${FLAT}`,
+  },
+  logo_2: {
+    size: '3840x1280', refs: ['raw:m_office'],
+    prompt: `${LOGO}
+Idea: the monster hides in the word. Heavy, bold, blocky pale bone-white letters. The first O is a round office wall clock whose face is also a big staring monster eye: white, with a small icy-blue pupil and two thin clock hands near midnight. The lower part of the letters turns to near-black shadow with thin smoke-like tendrils and long claws reaching out of the V and the M.
+${TITLE_STYLE}
+Each big pixel is exactly 8 real pixels wide.
+${FLAT}`,
+  },
+  logo_3: {
+    size: '3840x1280', refs: ['raw:fx_blood'],
+    prompt: `${LOGO}
+Idea: beautiful cruelty. Wide, clean, elegant pale-white slab letters like a company nameplate, cut diagonally by three long claw marks through the middle, the cut pieces slightly shifted. One single flat splash of vivid neon blue blood (#00aeff, one flat colour, no shading) hits the letters T and I and drips down in long thin lines.
+${TITLE_STYLE}
+Each big pixel is exactly 8 real pixels wide.
+${FLAT}`,
+  },
+  start_buttons: {
+    size: '2304x1536', refs: ['raw:room_office', 'raw:lamps'],
+    prompt: `Create a sprite sheet of START BUTTONS for the title screen of a quiet pixel art horror game set in an office at night. Exactly 3 rows and 2 columns of wide rectangular buttons with clear gaps, all the same size (about 3.4 times wider than tall), each with the word START in capital letters, spelled exactly S-T-A-R-T, large, centred and perfectly readable.
+Left column: the button at rest, dim. Right column: the same button with the same shape and size when the mouse is over it, lit up brightly.
+Row 1: a small ceiling light box sign, dark steel frame, matt glass; lit version glows cold white with dark letters.
+Row 2: a big computer keyboard key, near-black, pale letters; lit version pressed slightly down with cold blue light around the key.
+Row 3: a plain steel elevator button plate with a thin white line around it; lit version has a white filled plate with black letters and claw scratches.
+${TITLE_STYLE}
+Each big pixel is exactly 6 real pixels wide.
+${FLAT}`,
+  },
+  roof: {
+    size: '3264x1088', refs: ['raw:shutter', 'raw:room_office'],
+    prompt: `Create the flat ROOFTOP of a tall office tower for a side-view game, seen perfectly flat from the side at night, as one wide strip.
+A low concrete parapet wall runs along the entire bottom edge from the left end to the right end, its bottom edge perfectly straight and touching the bottom of the picture. Standing on it, as dark simple shapes with generous empty space between them: a stair hut with a closed steel door and one small pale lamp above it, two boxy air-conditioning units with fans, a round water tank on legs, a bundle of pipes, a thin radio mast with one small red light at its tip, a safety railing, one lonely folding chair. Nobody is there.
+Near-black and dark grey only, quiet, melancholic and slightly eerie, no text.
+${STYLE}
+Each big pixel is exactly 4 real pixels wide. Background: one perfectly flat solid magenta (#FF00FF) fill everywhere above the roof line.`,
+  },
+  ground: {
+    size: '3840x1280', refs: ['raw:shutter', 'raw:city'],
+    prompt: `Create the STREET LEVEL strip below a tall office tower for a side-view game, seen perfectly flat from the side at night, filling the whole picture edge to edge.
+The top edge is the pavement surface: a straight pale-grey kerb line running along the entire top edge. Below it a cross-section of the ground: dark paving slabs, then dark concrete foundation with a few horizontal pipes, a cable duct, a small barred drain, cracks and patches of near-black earth, fading to pure black at the bottom.
+Near-black and dark grey only, very low contrast, calm, no people, no cars, no text, no bright colours.
+${STYLE}
+Each big pixel is exactly 4 real pixels wide.`,
   },
   shutter: {
     size: '3840x1280', refs: ['raw:room_office.v1'],

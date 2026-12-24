@@ -3,6 +3,7 @@
 export const TICK = 1 / 120;
 
 export const VIEW = { w: 640, h: 360 };
+export const DOT = 1.5; // 논리 픽셀 1칸 = 그림의 도트 1.5개. 화면 전체는 960x540 도트
 
 // 층 높이가 화면 높이의 절반이라, 한 층이 중앙에 오면 위아래 층이 정확히 절반씩 보인다.
 export const FLOOR = { w: 540, h: 180, base: 14, stairX: 24, roomLeft: 60, roomRight: 526, monsterRight: 500 };
@@ -32,13 +33,15 @@ export const HUMAN = {
   fleeSpeed: 58,
   workTime: [3, 7],
   talkTime: [3, 6],
-  talkGap: 16,
+  talkGap: 22,
+  fallSpeed: 260, // 괴물 손에서 풀려나 떨어지는 속도
   calmTime: 1.2, // 괴물이 사라진 뒤 진정하는 시간
   boltChance: 0.9, // 구석에 몰렸을 때 1초에 괴물 앞을 가로질러 뛸 확률
 };
 
 export const MONSTER = {
-  reach: 38,
+  dragSpeed: 170, // 잡은 직원을 손끝에 맞추려고 물러서는 속도
+  liftSpeed: 240, // 잡은 직원을 들어 올리는 속도
   bodyDamage: 1,
   headDamage: 3, // 머리가 급소
   growTime: 0.45, // 사람 크기에서 천장까지 부풀어 오르는 시간
@@ -74,7 +77,7 @@ export function levelParams(level) {
     rush: [1.25, 0.65], // 레벨 시작과 끝의 감염 간격 배율. 끝날수록 몰아친다
     symptomTime: [lerp(4.6, 0.7, heat), lerp(6.2, 1.5, heat)], // 레벨이 오를수록 증상에서 괴물화까지가 짧아진다
     monsterSpeed: lerp(60, 150, heat),
-    attackTime: lerp(1.4, 0.4, heat), // 붙잡고 죽이기까지. 이 사이에 처치하면 직원을 구한다
+    attackTime: lerp(2.1, 0.7, heat), // 붙잡아 들어 올리고 죽이기까지. 이 사이에 처치하면 직원을 구한다
     restTime: [lerp(1.1, 0.15, heat), lerp(2.1, 0.4, heat)], // 한 명 죽인 뒤 다음 사냥까지
     hp: [level >= 3 ? toughness - 1 : toughness, level >= 3 ? toughness + 1 : toughness],
     shutterTime: lerp(12, 40, heat), // 셔터가 닫힌 채 복구하는 시간
@@ -85,14 +88,15 @@ export function levelParams(level) {
 
 // 시설 7종. 층마다 하나씩 순서대로 붙고, 8층부터는 처음부터 반복된다.
 // spots 는 직원이 일하는 자리의 x 좌표다(직원 최대 8명이 겹치지 않게 8곳).
+// monster 는 그 시설에서 변한 직원의 모습. reach: 팔이 닿는 거리, grip: 잡은 직원을 들어 올리는 높이(그림의 손 위치), flies: 떠다님
 export const ROOMS = [
-  { id: 'office', name: '사무실', spots: [92, 150, 208, 266, 324, 382, 440, 498] },
-  { id: 'meeting', name: '회의실', spots: [120, 176, 216, 256, 296, 336, 376, 480] },
-  { id: 'pantry', name: '탕비실', spots: [88, 130, 186, 250, 306, 362, 424, 494] },
-  { id: 'server', name: '서버실', spots: [96, 154, 212, 270, 328, 386, 444, 502] },
-  { id: 'lounge', name: '휴게실', spots: [94, 146, 214, 262, 320, 392, 446, 500] },
-  { id: 'archive', name: '자료실', spots: [90, 148, 200, 262, 318, 378, 436, 496] },
-  { id: 'executive', name: '임원실', spots: [100, 158, 222, 276, 334, 398, 452, 504] },
+  { id: 'office', name: '사무실', spots: [92, 150, 208, 266, 324, 382, 440, 498], monster: { name: '야근 거인', reach: 93, grip: 53 } },
+  { id: 'meeting', name: '회의실', spots: [120, 176, 216, 256, 296, 336, 376, 480], monster: { name: '수군대는 무리', reach: 103, grip: 48 } },
+  { id: 'pantry', name: '탕비실', spots: [88, 130, 186, 250, 306, 362, 424, 494], monster: { name: '끓는 타르', reach: 103, grip: 64 } },
+  { id: 'server', name: '서버실', spots: [96, 154, 212, 270, 328, 386, 444, 502], monster: { name: '케이블 거미', reach: 100, grip: 62 } },
+  { id: 'lounge', name: '휴게실', spots: [94, 146, 214, 262, 320, 392, 446, 500], monster: { name: '외눈 날개', reach: 103, grip: 61, flies: true } },
+  { id: 'archive', name: '자료실', spots: [90, 148, 200, 262, 318, 378, 436, 496], monster: { name: '목 긴 사서', reach: 103, grip: 67 } },
+  { id: 'executive', name: '임원실', spots: [100, 158, 222, 276, 334, 398, 452, 504], monster: { name: '뿔 난 상사', reach: 80, grip: 59 } },
 ];
 
 export const CAMERA = {

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>야근 저격수 그림 모아보기</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 24px 20px 80px; background: #0b0d12; color: #e6e5df; font: 15px/1.6 "Malgun Gothic", system-ui, sans-serif; }
+    h1 { font-size: 22px; margin: 0; }
+    h2 { font-size: 17px; margin: 40px 0 12px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min)), 1fr)); }
+    figure { margin: 0; background: #4a505c; border-radius: 6px; overflow: hidden; }
+    canvas { display: block; margin: 0 auto; max-width: 100%; image-rendering: pixelated; }
+    figcaption { background: #161a22; padding: 6px 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>그림 모아보기</h1>
+  <h2>괴물 7종</h2><div class="grid" id="monsters" style="--min: 300px"></div>
+  <h2>직원</h2><div class="grid" id="staff" style="--min: 250px"></div>
+  <h2>피와 그림자</h2><div class="grid" id="effects" style="--min: 230px"></div>
+  <h2>배경과 조명</h2><div class="grid" id="rooms" style="--min: 540px"></div>
+  <script type="module">
+    // 게임과 같은 그림과 라이트를 그대로 써서 보여 준다
+    import { ROOMS } from './src/config.js';
+    import { loadImages, sprite } from './src/images.js';
+    import { dust, litRoom, setup } from './src/light.js';
+    import { SHEETS } from './src/sheets.js';
+
+    const live = [];
+    const at = (list, fps, t) => list[Math.floor(t * fps) % list.length];
+    function card(parent, w, h, scale, title, draw) {
+      const figure = document.createElement('figure');
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      canvas.style.width = `${w * scale}px`;
+      const caption = Object.assign(document.createElement('figcaption'), { textContent: title });
+      figure.append(canvas, caption);
+      document.getElementById(parent).append(figure);
+      const ctx = canvas.getContext('2d');
+      live.push((t) => { ctx.clearRect(0, 0, w, h); draw(ctx, t); });
+    }
+
+    await loadImages();
+    setup();
+    ROOMS.forEach(({ id, name, monster }, i) => {
+      const sheet = `m_${id}`;
+      const { w, x } = SHEETS[sheet];
+      const frames = ['move1', 'move2', 'move1', 'move2', 'attack', 'attack', 'charge', 'charge', 'hurt', 'climb', 'climb'];
+      card('monsters', w, 246, 1, `${name} · ${monster.name}`, (c, t) => sprite(c, sheet, at(frames, 1.6, t + i), x, 244));
+      card('rooms', 810, 270, 1, name, (c, t) => { c.drawImage(litRoom(i, id, 1, t).scene.canvas, 0, 0); dust(c, 0, 0, id, 1, t); });
+    });
+    for (const [name, fps, frames] of [
+      ['대기', 1, ['idle']], ['걷기', 6, ['walk1', 'idle', 'walk2', 'idle']], ['업무', 5, ['work1', 'work2']], ['대화', 1.6, ['talk', 'idle']],
+      ['도망', 9, ['run1', 'run2']], ['얼어붙음', 1, ['freeze']], ['붙잡힘', 7, ['grab1', 'grab2']], ['증상', 7, ['sick', 'convulse']], ['괴물화', 10, ['transform', 'convulse', 'transform']], ['사망', 1, ['fallen']],
+    ]) card('staff', 134, 90, 2, name, (c, t) => { sprite(c, 'staff', `man_${at(frames, fps, t)}`, 34, 88); sprite(c, 'staff', `woman_${at(frames, fps, t)}`, 101, 88); });
+    for (const [sheet, name, fps, frames] of [
+      ['fx_blood', '피가 터지는 순간', 8, ['burst1', 'burst2', 'burst3', 'burst4', 'burst4']], ['fx_blood', '벽 자국', 1, ['wall1', 'wall2', 'wall3', 'wall4']], ['fx_blood', '바닥 자국', 1, ['pool1', 'pool2', 'pool3', 'pool4']],
+      ['fx_shadow', '괴물 퇴치', 6, ['death1', 'death2', 'death3', 'death4']], ['fx_shadow', '폭주', 6, ['blast1', 'blast2', 'blast3', 'blast4']],
+    ]) card('effects', SHEETS[sheet].w, SHEETS[sheet].h, 1.5, name, (c, t) => sprite(c, sheet, at(frames, fps, t), SHEETS[sheet].x, SHEETS[sheet].h));
+    // 방이 임시 보관함보다 많아 매 장면 다시 그리지 않도록 천천히 갱신한다
+    let next = 0;
+    (function loop(ms) {
+      if (ms >= next) { next = ms + 100; live.forEach((draw) => draw(ms / 1000)); }
+      requestAnimationFrame(loop);
+    })(0);
+  </script>
+</body>
+</html>

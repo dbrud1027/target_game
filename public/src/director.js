@@ -1,5 +1,6 @@
 // 공포 연출 담당. 규칙에는 손대지 않고, 규칙이 알려 준 사건을 흔들림·조명·핏자국·소리로 바꾼다.
 import { FLOOR, RULES } from './config.js';
+import { BLOOD } from './skin.js';
 import { monstersAlive, staffAlive, timeLeft } from './sim.js';
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
@@ -10,6 +11,9 @@ const easeTo = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate 
 const FLICKER = [0.07, 0.09, 0.13];
 const FLICKER_GAP = 1.15; // 같은 층이 다시 깜빡이기까지 최소 간격. 1초에 3번 넘게 꺼지지 않게 한다
 const LANDING = 0.42; // 새 층이 바닥에 닿는 시점(증축 시간 대비)
+const CALM_LIGHT = 0.94; // 아무 일 없는 층의 전등 밝기
+const SHADOW = ['#050609', '#12151c', '#1a1e27']; // 괴물은 그림자라 피 대신 검은 조각이 튄다
+const SPARK = '#b5b9be';
 const MOVING = new Set(['hunt', 'wander', 'toStairs', 'climb']);
 
 export class Director {
@@ -34,8 +38,9 @@ export class Director {
     this.cue = { up: 0, down: 0 }; // 화면 밖 위아래에서 난 소리
     this.bits = [];
     this.marks = [];
+    this.effects = []; // 그림자 효과 { kind, x, y, side, fps, age }. age 가 음수면 아직 기다리는 중
     this.splats = []; // 조준경에 튄 피
-    this.scare = null; // 리타이어 순간의 연출 { reason, age }
+    this.scare = null; // 리타이어 순간의 연출 { reason, kind, age }
   }
 
   // ───────────── 사건 → 연출 ─────────────
@@ -49,7 +54,10 @@ export class Director {
         this.shake(0.12);
         this.sound.shot();
         this.marks.push({ x: e.x, y: e.y, age: 0, kind: e.part === 'head' ? 'head' : e.kind });
-        if (e.kind === 'hurt') this.burst(e.x, e.y, '#c22333', e.part === 'head' ? 12 : 6, 120);
+        if (e.kind === 'hurt') {
+          this.shards(e.x, e.y, e.part === 'head' ? 12 : 7, 130);
+          this.burst(e.x, e.y, SPARK, e.part === 'head' ? 6 : 2, 150);
+        }
         if (e.kind === 'hurt' || e.kind === 'monster') this.sound.hit(e.part === 'head');
         break;
       case 'death':
@@ -58,7 +66,8 @@ export class Director {
       case 'transform':
         this.shake(0.55 * near);
         this.sound.roar(near);
-        this.burst(e.x, e.y + 40, '#6fae4a', 26, 190);
+        this.shards(e.x, e.y + 40, 30, 200);
+        this.erupt(e.x, e.floor, 0, 14);
         this.hear(e.floor, camera);
         this.flicker(this.light(e.floor));
         break;
@@ -72,7 +81,11 @@ export class Director {
       case 'blast':
         this.shake(near);
         this.sound.boom(near);
-        for (let x = e.left; x < e.right; x += 9) this.burst(x, e.floor * FLOOR.h + 24, '#ff7a3d', 3, 260);
+        // 가운데에서 바깥으로 번지며 그림자 가시가 솟는다
+        for (let x = e.left + 20; x < e.right; x += 44) {
+          this.erupt(x, e.floor, Math.abs(x - (e.left + e.right) / 2) / 900, 8);
+          this.shards(x, e.floor * FLOOR.h + 24, 8, 260);
+        }
         this.light(e.floor).blackout = 2.2;
         break;
       case 'shutterDown':
@@ -89,7 +102,7 @@ export class Director {
         this.sound.levelUp();
         break;
       case 'over':
-        this.scare = { reason: e.reason, age: 0 };
+        this.scare = { reason: e.reason, kind: e.kind, age: 0 };
         this.shake(1);
         this.sound.over(e.reason);
         break;
@@ -98,18 +111,21 @@ export class Director {
 
   death(e, near, distance) {
     if (e.actor === 'monster') {
-      this.burst(e.x, e.y + 70, '#d13a48', e.cause === 'shutter' ? 60 : 44, 260);
-      this.burst(e.x, e.y + 50, '#5a0f18', 16, 170);
+      for (const [dx, dy, wait] of [[0, 30, 0], [-26, 8, 0.05], [24, 62, 0.1]]) {
+        this.effects.push({ kind: 'death', x: e.x + dx, y: e.y + dy, side: dx < 0 ? -1 : 1, fps: 9, age: -wait });
+      }
+      this.shards(e.x, e.y + 70, e.cause === 'shutter' ? 60 : 44, 260);
+      this.burst(e.x, e.y + 80, SPARK, 10, 240);
       this.shake(0.4 * near);
       this.sound.kill(near);
       return;
     }
-    this.burst(e.x, e.y + 18, '#c7352b', 18, 150);
+    this.burst(e.x, e.y + 24, BLOOD, 34, 210);
     if (e.cause === 'shot') return;
     this.sound.scream(near);
     if (distance < 1) {
       this.shake(0.25);
-      for (let i = 0; i < 3; i++) this.splats.push({ x: rand(0, 1), y: rand(0, 1), r: rand(8, 26), age: 0 });
+      this.splats.push({ x: Math.random(), y: rand(0.25, 1), shape: `burst${Math.ceil(rand(1, 4))}`, age: 0 });
     }
   }
 
@@ -124,8 +140,17 @@ export class Director {
 
   burst(x, y, color, count, power) {
     for (let i = 0; i < count; i++) {
-      this.bits.push({ x, y, vx: rand(-0.6, 0.6) * power, vy: rand(-0.1, 1) * power, size: rand(2, 5), age: 0, life: rand(0.4, 0.9), color });
+      this.bits.push({ x, y, vx: rand(-0.6, 0.6) * power, vy: rand(-0.1, 1) * power, size: Math.round(rand(2, 5)), age: 0, life: rand(0.4, 0.9), color });
     }
+  }
+
+  shards(x, y, count, power) {
+    SHADOW.forEach((color, i) => this.burst(x, y, color, Math.ceil((count - i) / SHADOW.length), power));
+  }
+
+  // 바닥에서 그림자 가시가 솟는다
+  erupt(x, floor, wait, fps) {
+    this.effects.push({ kind: 'blast', x, y: floor * FLOOR.h + FLOOR.base - 4, side: Math.random() < 0.5 ? -1 : 1, fps, age: -wait });
   }
 
   flicker(light) {
@@ -137,6 +162,11 @@ export class Director {
   light(floor) {
     this.lights[floor] ??= { value: 1, flicker: -1, next: rand(2, 14), last: -Infinity, blackout: 0 };
     return this.lights[floor];
+  }
+
+  // 그림에 비출 밝기 0~1. 번개가 치면 잠깐 밝아진다
+  brightness(floor) {
+    return clamp(this.light(floor).value / CALM_LIGHT + this.lightning * 0.25);
   }
 
   // ───────────── 매 프레임 ─────────────
@@ -151,7 +181,7 @@ export class Director {
     for (const m of this.marks) m.age += dt;
     this.marks = this.marks.filter((m) => m.age < 0.4);
     for (const s of this.splats) s.age += dt;
-    this.splats = this.splats.filter((s) => s.age < 2.2).slice(-14);
+    this.splats = this.splats.filter((s) => s.age < 1.6).slice(-4);
     for (const b of this.bits) {
       b.age += dt;
       b.vy -= 520 * dt;
@@ -159,6 +189,8 @@ export class Director {
       b.y += b.vy * dt;
     }
     this.bits = this.bits.filter((b) => b.age < b.life).slice(-400);
+    for (const e of this.effects) e.age += dt;
+    this.effects = this.effects.filter((e) => e.age * e.fps < 4);
     if (this.scare) this.scare.age += dt;
   }
 
@@ -199,7 +231,7 @@ export class Director {
       const here = game.actors.filter((a) => a.floor === f.index);
       const monster = here.some((a) => a.type === 'monster');
       const sickness = Math.max(0, ...here.map((a) => (a.infection ? a.infection.t / a.infection.total : 0)));
-      let goal = f.devastated ? 0.3 : monster ? 0.5 : 0.94 - sickness * 0.25;
+      let goal = f.devastated ? 0.5 : monster ? 0.8 : CALM_LIGHT - sickness * 0.25;
 
       l.next -= dt;
       if (l.next <= 0) {

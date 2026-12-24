@@ -2,6 +2,82 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 21:19 · 확정된 도트 그래픽을 게임에 적용: 얼굴 없는 브이라인 직원, 층마다 다른 괴물 7종, 방마다 다른 조명, 네온 파란 피, 옥상과 땅. 피격 범위를 그림 윤곽과 똑같이 맞추고 잡힌 직원이 괴물 손에 들리게 함
+
+- 기획자가 시안을 확정해 게임에 반영. 팔이 길어져 어려워진 만큼 붙잡는 시간을 1.4~0.4초에서 2.1~0.7초로 늘려 난이도 유지(봇 60판 도달 레벨: 초보 2→2, 보통 4→4, 숙련 8→7)
+- 파일
+  - 수정: `.claude/launch.json`
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 삭제: `art/light.js`
+  - 삭제: `art/preview.html`
+  - 수정: `art/prompts.mjs`
+  - 삭제: `art/sprites/sprites.js`
+  - 삭제: `art/sprites/staff_blank.png`
+  - 삭제: `art/sprites/staff_blank_glow.png`
+  - 삭제: `art/sprites/staff_face.png`
+  - 삭제: `art/sprites/staff_face_glow.png`
+  - 추가: `public/gallery.html`
+  - 수정: `public/index.html`
+  - 이름 변경: `art/sprites/city.png → public/sprites/city.png`
+  - 이름 변경: `art/sprites/fx_blood.png → public/sprites/fx_blood.png`
+  - 이름 변경: `art/sprites/fx_shadow.png → public/sprites/fx_shadow.png`
+  - 추가: `public/sprites/ground.png`
+  - 이름 변경: `art/sprites/lamps.png → public/sprites/lamps.png`
+  - 이름 변경: `art/sprites/lamps_glow.png → public/sprites/lamps_glow.png`
+  - 이름 변경: `art/sprites/m_archive.png → public/sprites/m_archive.png`
+  - 이름 변경: `art/sprites/m_archive_glow.png → public/sprites/m_archive_glow.png`
+  - 이름 변경: `art/sprites/m_executive.png → public/sprites/m_executive.png`
+  - 이름 변경: `art/sprites/m_executive_glow.png → public/sprites/m_executive_glow.png`
+  - 이름 변경: `art/sprites/m_lounge.png → public/sprites/m_lounge.png`
+  - 이름 변경: `art/sprites/m_lounge_glow.png → public/sprites/m_lounge_glow.png`
+  - 이름 변경: `art/sprites/m_meeting.png → public/sprites/m_meeting.png`
+  - 이름 변경: `art/sprites/m_meeting_glow.png → public/sprites/m_meeting_glow.png`
+  - 이름 변경: `art/sprites/m_office.png → public/sprites/m_office.png`
+  - 이름 변경: `art/sprites/m_office_glow.png → public/sprites/m_office_glow.png`
+  - 이름 변경: `art/sprites/m_pantry.png → public/sprites/m_pantry.png`
+  - 이름 변경: `art/sprites/m_pantry_glow.png → public/sprites/m_pantry_glow.png`
+  - 이름 변경: `art/sprites/m_server.png → public/sprites/m_server.png`
+  - 이름 변경: `art/sprites/m_server_glow.png → public/sprites/m_server_glow.png`
+  - 추가: `public/sprites/roof.png`
+  - 이름 변경: `art/sprites/room_archive.png → public/sprites/room_archive.png`
+  - 이름 변경: `art/sprites/room_archive_glow.png → public/sprites/room_archive_glow.png`
+  - 이름 변경: `art/sprites/room_archive_light.png → public/sprites/room_archive_light.png`
+  - 이름 변경: `art/sprites/room_executive.png → public/sprites/room_executive.png`
+  - 이름 변경: `art/sprites/room_executive_glow.png → public/sprites/room_executive_glow.png`
+  - 이름 변경: `art/sprites/room_executive_light.png → public/sprites/room_executive_light.png`
+  - 이름 변경: `art/sprites/room_lounge.png → public/sprites/room_lounge.png`
+  - 이름 변경: `art/sprites/room_lounge_glow.png → public/sprites/room_lounge_glow.png`
+  - 이름 변경: `art/sprites/room_lounge_light.png → public/sprites/room_lounge_light.png`
+  - 이름 변경: `art/sprites/room_meeting.png → public/sprites/room_meeting.png`
+  - 이름 변경: `art/sprites/room_meeting_glow.png → public/sprites/room_meeting_glow.png`
+  - 이름 변경: `art/sprites/room_meeting_light.png → public/sprites/room_meeting_light.png`
+  - 이름 변경: `art/sprites/room_office.png → public/sprites/room_office.png`
+  - 이름 변경: `art/sprites/room_office_glow.png → public/sprites/room_office_glow.png`
+  - 이름 변경: `art/sprites/room_office_light.png → public/sprites/room_office_light.png`
+  - 이름 변경: `art/sprites/room_pantry.png → public/sprites/room_pantry.png`
+  - 이름 변경: `art/sprites/room_pantry_glow.png → public/sprites/room_pantry_glow.png`
+  - 이름 변경: `art/sprites/room_pantry_light.png → public/sprites/room_pantry_light.png`
+  - 이름 변경: `art/sprites/room_server.png → public/sprites/room_server.png`
+  - 이름 변경: `art/sprites/room_server_glow.png → public/sprites/room_server_glow.png`
+  - 이름 변경: `art/sprites/room_server_light.png → public/sprites/room_server_light.png`
+  - 이름 변경: `art/sprites/shutter.png → public/sprites/shutter.png`
+  - 추가: `public/sprites/staff.png`
+  - 추가: `public/sprites/staff_glow.png`
+  - 수정: `public/src/config.js`
+  - 수정: `public/src/director.js`
+  - 수정: `public/src/geometry.js`
+  - 추가: `public/src/hitmasks.js`
+  - 추가: `public/src/images.js`
+  - 추가: `public/src/light.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/render.js`
+  - 추가: `public/src/sheets.js`
+  - 수정: `public/src/sim.js`
+  - 수정: `public/src/skin.js`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/unit/rules.test.mjs`
+
 ## 2026-12-24 21:00 · 디자인 시안 3차: 직원 6등신·단색으로 다시 제작(A 얼굴 없음, B 얼굴 있음), 천장 조명을 백색으로 통일하고 공간마다 형태·밝기·면적을 다르게
 
 - 기획자 피드백 반영. 직원 두 안 중 하나를 고르기 전이라 게임에는 아직 적용하지 않음

@@ -1,4 +1,5 @@
-"""원본 그림(.cache/art)을 게임 규격 스프라이트(art/sprites)로 바꾼다.  사용법: python art/build.py [이름...]
+"""원본 그림(.cache/art)을 게임이 쓰는 도트(public/sprites)와 자리 정보(public/src/sheets.js, hitmasks.js)로 바꾼다.
+사용법: python art/build.py [이름...]
 규격: 화면 전체가 960x540 도트. 게임 좌표 1칸 = 도트 1.5개. 직원 72, 괴물 약 220, 층 810x270 도트."""
 import json
 import sys
@@ -9,7 +10,8 @@ from PIL import Image
 
 import pixelize as px
 
-OUT = px.ROOT / 'art' / 'sprites'
+OUT = px.ROOT / 'public' / 'sprites'
+SRC = px.ROOT / 'public' / 'src'
 ROOMS = ['office', 'meeting', 'pantry', 'server', 'lounge', 'archive', 'executive']
 STAFF = ['idle', 'walk1', 'walk2', 'work1', 'work2', 'talk', 'run1', 'run2', 'freeze', 'grab1', 'grab2', 'sick', 'convulse', 'transform', 'fallen']
 STAFF_DOT = {'man': 9.1, 'woman': 8.95}  # 원본에서 도트 하나의 크기. 남자가 여자보다 조금 크게
@@ -18,6 +20,16 @@ LAMPS = [163, 329, 497, 666]  # 그림 속 전등 자리
 FIXTURES = ['tube', 'spot', 'dome', 'cage', 'disc', 'cone', 'track', 'broken']
 MONSTER_DOT = 6.9 / 1.5  # 승인받은 크기를 유지하면서 도트만 1.5배 촘촘하게
 MONSTER = ['move1', 'move2', 'attack', 'charge', 'hurt', 'climb']
+# 괴물의 급소(머리): 자세마다 발밑 가운데에서 본 머리 중심(오른쪽, 위)과 반 크기. 단위는 도트
+HEADS = {
+    'office': ((21, 22), [(62, 150), (68, 152), (64, 154), (27, 170), (2, 202), (24, 136)]),
+    'meeting': ((22, 22), [(61, 174), (71, 170), (65, 172), (36, 204), (-70, 195), (10, 192)]),
+    'pantry': ((24, 22), [(56, 170), (63, 168), (61, 168), (25, 174), (-36, 174), (7, 168)]),
+    'server': ((20, 20), [(46, 162), (41, 164), (65, 164), (38, 140), (39, 181), (22, 127)]),
+    'lounge': ((21, 24), [(86, 176), (90, 179), (96, 166), (47, 172), (41, 180), (22, 170)]),
+    'archive': ((18, 30), [(66, 180), (79, 176), (110, 176), (42, 196), (33, 213), (22, 168)]),
+    'executive': ((17, 21), [(50, 154), (40, 158), (51, 154), (32, 178), (-16, 177), (8, 160)]),
+}
 BLOOD = [f'{kind}{k}' for kind in ('burst', 'wall', 'pool') for k in (1, 2, 3, 4)]
 NEON_BLOOD = 20
 SHADOW = ['death1', 'death2', 'death3', 'death4', 'blast1', 'blast2', 'blast3', 'blast4']
@@ -91,7 +103,48 @@ def anchor(img):
     return int(round((mass * np.arange(len(mass))).sum() / mass.sum()))
 
 
-def pack(name, images, names, cols, glow=None):
+def digits(v):
+    return np.base_repr(int(v) + 200, 36).lower().rjust(2, '0')
+
+
+def solid(img, at, head, close, grow, step):
+    """맞는 범위. 그림의 윤곽에서 좁은 틈(close)을 메우고 조금(grow) 넓힌다. 좌표는 발밑 가운데가 (0, 0), 위가 +
+    rows: 아래에서 위로 step 도트마다 한 줄, 한 줄은 [왼쪽, 오른쪽) 구간들을 36진수 두 자리로 이은 글자"""
+    from scipy.ndimage import binary_closing, binary_dilation, distance_transform_edt
+
+    def disk(r):
+        y, x = np.ogrid[-r : r + 1, -r : r + 1]
+        return x * x + y * y <= r * r + r
+
+    pad = close + grow + 1
+    mask = binary_dilation(binary_closing(np.pad(img != px.CLEAR, pad), disk(close)), disk(grow))
+    left, foot = at + pad, mask.shape[0] - pad  # 발밑 가운데의 자리
+    ys, xs = np.nonzero(mask)
+    out = {'box': [int(xs.min() - left), 0, int(xs.max() + 1 - left), int(foot - ys.min())]}
+    rest = mask.copy()
+    if head:
+        (hw, hh), (cx, up) = head
+        x0, x1, y0, y1 = cx - hw, cx + hw, up - hh, up + hh
+        out['head'] = [x0, y0, x1, y1]
+        inside = np.zeros_like(mask)
+        inside[max(0, foot - y1) : foot - y0, max(0, x0 + left) : x1 + left] = True
+        rest &= ~inside
+        assert (mask & inside).mean() > 0, '머리 자리가 비었다'
+        depth = distance_transform_edt(mask & inside)
+        y, x = np.unravel_index(depth.argmax(), depth.shape)
+        out['headAt'] = [int(x - left), int(foot - y)]
+    depth = distance_transform_edt(rest)
+    y, x = np.unravel_index(depth.argmax(), depth.shape)
+    out['bodyAt'] = [int(x - left), int(foot - y)]  # 몸에서 가장 두툼한 곳
+    rows = []
+    for up in range(0, foot, step):
+        line = np.diff(np.r_[0, mask[foot - 1 - up].astype(int), 0])
+        rows.append(''.join(digits(a - left) + digits(b - left) for a, b in zip(np.flatnonzero(line == 1), np.flatnonzero(line == -1))))
+    out['rows'] = '.'.join(rows).rstrip('.')
+    return out
+
+
+def pack(name, images, names, cols, glow=None, heads=None, close=0, grow=0, step=0):
     """모든 칸의 발밑 가운데가 같은 자리에 오도록 한 장에 모은다. glow 는 어둠 위에 다시 그릴 빛나는 부분"""
     at = [anchor(i) for i in images]
     left, right = max(at), max(i.shape[1] - a for i, a in zip(images, at))
@@ -105,7 +158,9 @@ def pack(name, images, names, cols, glow=None):
             y, x = (k // cols + 1) * h - img.shape[0], (k % cols) * w + left - a
             sheet[y : y + img.shape[0], x : x + img.shape[1]] = img
         px.to_image(sheet).save(OUT / f'{name}{suffix}.png', optimize=True)
-    return {name: {'w': w, 'h': h, 'x': left, 'cols': cols, 'frames': {n: k for k, n in enumerate(names)}, 'heights': [int(i.shape[0]) for i in images]}}
+    layout = {'w': w, 'h': h, 'x': left, 'cols': cols, 'frames': {n: k for k, n in enumerate(names)}, 'heights': [int(i.shape[0]) for i in images]}
+    hits = {n: solid(img, a, (heads[0], heads[1][k]) if heads else None, close, grow, step) for k, (n, img, a) in enumerate(zip(names, images, at))} if step else None
+    return {name: {**layout, **({'hits': {'step': step, **hits}} if hits else {})}}
 
 
 def shrink(name, w, h):
@@ -159,6 +214,17 @@ def room(name):
     return {name: {'w': W, 'h': H}}
 
 
+def roof(name):
+    """건물 폭에 맞춘 옥상. 난간 아래쪽 끝이 꼭대기 층 천장에 붙는다"""
+    a = tone(px.indexed(px.snap(px.load(name), 4), [*range(GREYS), px.HUE['executive'][2]]), {5: 4, 6: 5, 7: 6})
+    ys, xs = np.nonzero(a != px.CLEAR)
+    a = a[: ys.max() + 1, xs.min() : xs.max() + 1]
+    a = px.resize(a, W, round(a.shape[0] * W / a.shape[1])) if a.shape[1] != W else a
+    a = a[np.flatnonzero((a != px.CLEAR).any(1))[0] :]
+    px.to_image(tidy(a)).save(OUT / f'{name}.png', optimize=True)
+    return {name: {'w': a.shape[1], 'h': a.shape[0]}}
+
+
 def unify():
     """층이 매끈하게 쌓이도록 계단실, 천장, 바닥은 모든 방이 사무실 것을 함께 쓴다"""
     base = Image.open(OUT / 'room_office.png').convert('RGB')
@@ -182,70 +248,49 @@ def fit(img, height):
     return img
 
 
-def features(rgb):
-    """얼굴 있는 원본에서 피부 한가운데 놓인 작은 점(눈과 입)을 찾는다. (위, 아래, 왼쪽, 오른쪽, 눈인가)"""
-    from scipy.ndimage import find_objects, label
-
-    skin = (rgb.min(2) > 175) & (rgb[..., 0] > 205)
-    dark = rgb.max(2) < 100
-    lips = (rgb[..., 0] > 125) & (rgb[..., 0] < 205) & (rgb[..., 1] < 160) & (rgb[..., 1] > 80) & (rgb[..., 2] < 160)
-    found = []
-    for mask, eye in ((dark, True), (lips, False)):
-        part, _ = label(mask)
-        for k, (ys, xs) in enumerate(find_objects(part)):
-            y0, y1, x0, x1 = ys.start, ys.stop, xs.start, xs.stop
-            if not (40 < (part[ys, xs] == k + 1).sum() < 700 and y1 - y0 < 45 and x1 - x0 < 45):
-                continue
-            around = slice(max(0, y0 - 6), y1 + 6), slice(max(0, x0 - 6), x1 + 6)
-            if skin[around][part[around] != k + 1].mean() > 0.72:
-                found.append((y0, y1, x0, x1, eye))
-    return found
+def chin(a, hair, shade):
+    """턱 밑에 그어진 가는 검은 선을 지운다. 바로 위가 피부인 검정은 머리카락이 아니다"""
+    out = a.copy()
+    skin = np.isin(a, [px.SKIN[0], shade])
+    for y, x in np.argwhere(a[1:-1, 1:-1] == hair) + 1:
+        if not skin[y - 1, x - 1 : x + 2].any() or a[y - 1, x] == hair:
+            continue
+        below = [v for v in (a[y + 1, x], a[y, x - 1], a[y, x + 1]) if v != hair]
+        if below:
+            out[y, x] = px.CLEAR if px.CLEAR in below else shade
+    return out
 
 
-def staff(kind):
-    """남녀 시트를 한 장에 모은다. kind: blank(얼굴 없음) | face(얼굴 있음)"""
+def staff():
+    """얼굴 없는 남녀 시트를 한 장에 모은다"""
     from scipy.ndimage import binary_dilation, label
 
     hair, suit, line, stocking = 1, 3, 5, 6
     skin, shade, white = px.SKIN[0], px.SKIN[1], px.SKIN[5]
     images = []
     for who, dot in STAFF_DOT.items():
-        allowed = [hair, suit, line, 9, 10, skin, shade, white, *([stocking] if who == 'woman' else [])]  # 단색에 가깝게, 꼭 필요한 색만
-        body = px.load(f'staff_{who}_blank')  # 두 안은 얼굴만 다르고 몸은 똑같다
-        a = px.indexed(px.snap(body, dot, eyes=True), allowed)
-        if kind == 'face':
-            lines = px.grid(body, dot)
-            for y0, y1, x0, x1, eye in features(px.load(f'staff_{who}_face')):
-                if (y0 // 720, x0 // 576) in ((2, 1), (2, 2), (2, 3)):  # 증상이 온 얼굴은 두 안이 같다
-                    continue
-                row, col = (np.searchsorted(line, (lo + hi) / 2, 'right') - 1 for line, lo, hi in zip(lines, (y0, x0), (y1, x1)))
-                if eye:
-                    a[row - (y1 - y0 > 1.3 * (x1 - x0)) : row + 1, col] = hair
-                else:
-                    a[row, col] = px.SKIN[2]
+        allowed = [hair, suit, 9, 10, skin, shade, white, stocking if who == 'woman' else line]  # 단색에 가깝게, 꼭 필요한 색만
+        a = px.indexed(px.snap(px.load(f'staff_{who}_vline'), dot, eyes=True), allowed)
         tall = 0
         for pose, (img, _) in zip(STAFF, px.split(a, 3, 5)):
             part, n = label(img == hair, structure=np.ones((3, 3)))  # 머리카락이 아닌 검정은 정장 색으로 모아 얼룩을 없앤다
             upper = 1 if pose == 'fallen' else 0.35  # 머리와 포니테일이 있는 높이
             loose = [k for k in range(1, n + 1) if np.nonzero(part == k)[0].mean() > len(img) * upper]
             img = np.where(np.isin(part, loose), suit, img)
+            if pose not in ('sick', 'convulse', 'transform'):
+                img = np.vstack([chin(img[: len(img) // 2], hair, shade), img[len(img) // 2 :]]) if pose != 'fallen' else chin(img, hair, shade)
             if pose == 'talk':
                 img = fit(img, tall)
-                if kind == 'face' and who == 'woman':  # 모델이 이 동작의 얼굴을 빠뜨려 같은 머리인 대기 자세에서 가져온다
-                    idle = images[-5]
-                    edge = [np.flatnonzero((i[:6] <= hair).any(0) & (i[:6] >= 0).any(0)).max() for i in (idle, img)]  # 머리카락 오른쪽 끝을 맞춘다
-                    ys, xs = np.nonzero(np.isin(idle[:15, 1:-1], [0, px.SKIN[2]]) & (idle[:15, :-2] == skin) & np.isin(idle[:15, 2:], [skin, px.CLEAR]))
-                    img[ys, xs + 1 + edge[1] - edge[0]] = idle[ys, xs + 1]
             tall = len(images[-1]) if pose == 'walk1' else tall
-            for tone_, small in ((line, 5), (stocking, 12), (suit, 4)):  # 옷 위에 튀는 점을 둘레 색으로
+            for tone_, small in ((9, 14), (10, 14), (shade, 4), (skin, 3), (white, 3), (line, 5), (stocking, 12), (suit, 4)):  # 옷 위에 튀는 점을 둘레 색으로
                 part, n = label(img == tone_)
                 for k in range(1, n + 1):
                     spot = part == k
                     if spot.sum() < small:
                         near = img[binary_dilation(spot) & ~spot]
-                        near = near[np.isin(near, [suit, line, stocking])]
-                        if len(near) > 2:
-                            img[spot] = np.bincount(near).argmax()
+                        cloth = near[np.isin(near, [suit, line, stocking])]
+                        if len(cloth) > 2 and (tone_ in (suit, line, stocking) or len(cloth) > 0.7 * len(near)):
+                            img[spot] = np.bincount(cloth).argmax()
             if pose == 'sick':
                 img[: len(img) // 3] = np.where(img[: len(img) // 3] == shade, 10, img[: len(img) // 3])
             images.append(np.select([img == hair, img == suit, img == line, img == stocking], [0, 2, 4, 5], img))  # 벽보다 확실히 어둡게
@@ -255,37 +300,52 @@ def staff(kind):
         if n.endswith(('convulse', 'transform')):  # 홀린 눈
             top = len(images[k]) // (6 if n.endswith('convulse') else 3)
             glow[k][:top] = np.where(images[k][:top] == white, white, px.CLEAR)
-    return pack(f'staff_{kind}', images, names, len(STAFF), glow)
+    return pack('staff', images, names, len(STAFF), glow, close=1, grow=1, step=1)
 
 
 def job(name):
-    if name.startswith('staff_'):
-        return staff(name.removeprefix('staff_'))
+    if name == 'staff':
+        return staff()
     if name == 'lamps':
         images = cells(name, 8, 2, 4, {})
         lit = [np.where(i >= 12, i, px.CLEAR) for i in images]
         return pack(name, [np.where(i >= 12, 5, i) for i in images], FIXTURES, 4, lit)  # 꺼졌을 때는 어두운 유리
     if name.startswith('m_'):
         images = frames(name, MONSTER_DOT, 2, 3, SHADOW_TONE)
-        return pack(name, images, MONSTER, 6, [eyes(i) for i in images])
+        return pack(name, images, MONSTER, 6, [eyes(i) for i in images], HEADS[name.removeprefix('m_')], close=3, grow=2, step=2)
     if name == 'fx_blood':
         return pack(name, [np.where(i == px.CLEAR, px.CLEAR, NEON_BLOOD) for i in cells(name, 7, 3, 4, {})], BLOOD, 4)
     if name == 'fx_shadow':
         return pack(name, cells(name, 4.2 / 1.5, 2, 4, SHADOW_TONE), SHADOW, 4)
     if name.startswith('room_'):
         return room(name)
-    return scene(name, 960, 540, CITY_TONE) if name == 'city' else scene(name, W, H)
+    if name == 'roof':
+        return roof(name)
+    return scene(name, *{'city': (960, 540, CITY_TONE), 'ground': (960, 272, {4: 2, 5: 3, 6: 3, 7: 4, 8: 5, 9: 6, 10: 7, 11: 8})}.get(name, (W, H)))
+
+
+def read(path):
+    """앞서 만들어 둔 자리 정보. 일부만 다시 만들 때 나머지를 그대로 둔다"""
+    return json.loads(path.read_text('utf8').split(' = ', 1)[1].rstrip(';\n')) if path.exists() else {}
+
+
+def write(path, note, name, data):
+    lines = ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}' for k, v in sorted(data.items()))
+    path.write_text(f'// {note} art/build.py 가 만드는 파일이라 직접 고치지 않는다.\nexport const {name} = {{\n{lines}\n}};\n', 'utf8')
 
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff_blank', 'staff_face', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'shutter']
-    meta_path = OUT / 'sprites.js'
-    meta = json.loads(meta_path.read_text('utf8').split('=', 1)[1].rstrip(';\n')) if meta_path.exists() else {}
-    meta.pop('staff', None)
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter']
+    sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):
-            meta |= part
-            print(*part)
-    unify()
-    meta_path.write_text('window.SPRITES = ' + json.dumps(dict(sorted(meta.items())), ensure_ascii=False, indent=1) + ';\n', 'utf8')
+            for name, layout in part.items():
+                if 'hits' in layout:
+                    hits[name] = layout.pop('hits')
+                sheets[name] = layout
+                print(name, layout['w'], layout['h'])
+    if any(n.startswith('room_') for n in names):
+        unify()
+    write(SRC / 'sheets.js', '스프라이트 시트의 칸 크기와 자세 이름(단위: 도트).', 'SHEETS', sheets)
+    write(SRC / 'hitmasks.js', '그림의 윤곽에서 뽑은 피격 범위(단위: 도트). geometry.js 가 읽는다.', 'HITS', hits)

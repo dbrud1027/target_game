@@ -63,6 +63,7 @@ function addHuman(s, floor, x, grace = 0) {
   const human = {
     id: s.nextId++,
     type: 'human',
+    look: random(s) < 0.5 ? 'man' : 'woman',
     floor,
     x,
     lane: intBetween(s, 0, 2),
@@ -75,10 +76,13 @@ function addHuman(s, floor, x, grace = 0) {
     grace,
     calm: 0,
     bolt: 0, // 구석에서 튀어 나가는 남은 시간(부호는 방향)
+    still: false, // 공포로 얼어붙었거나 구석에 몰려 움직이지 못함
     lift: 0, // 괴물에게 들려 올라간 높이
     shake: 0,
     climb: null,
+    clock: 0, // 자세가 바뀌는 박자. 사람마다 어긋나게 시작한다
   };
+  human.clock = human.id * 0.37;
   s.actors.push(human);
   return human;
 }
@@ -109,9 +113,11 @@ export function step(s, dt = TICK) {
   }
   for (const a of [...s.actors]) {
     if (!s.actors.includes(a)) continue; // 이번 틱에 앞서 죽은 경우
+    a.clock += dt;
     if (a.type === 'human') updateHuman(s, a, dt);
     else updateMonster(s, a, dt);
   }
+  for (const c of s.corpses) c.age += dt;
   for (const f of s.floors) updateShutter(s, f, dt);
   checkOver(s);
 }
@@ -125,7 +131,7 @@ function checkOver(s) {
 
 function finish(s, reason) {
   s.over = { reason };
-  emit(s, 'over', s.over);
+  emit(s, 'over', { reason, kind: s.actors.findLast((a) => a.type === 'monster')?.kind ?? 0 });
 }
 
 // 버텨 냈다. 남은 괴물은 사라지고, 살아남은 직원은 그대로 이어지며, 새 층이 맨 위에 쌓인다.
@@ -169,12 +175,12 @@ function transform(s, a) {
   leaveTalk(s, a);
   Object.assign(a, {
     type: 'monster',
+    kind: s.floors[a.floor].room, // 변한 층의 시설에 따라 모습이 다르다
     home: a.floor,
     state: 'rest',
     timer: MONSTER.growTime + 0.1,
     grow: 0.3,
-    sway: 0, // 머리가 좌우·위아래로 흔들리는 정도
-    bob: 0,
+    bob: 0, // 떠다니는 괴물이 오르내리는 높이
     flinch: 0,
     lift: 0,
     target: null,
@@ -196,6 +202,7 @@ function transform(s, a) {
 
 function updateHuman(s, a, dt) {
   if (a.grace > 0) a.grace -= dt;
+  if (a.lift > 0 && a.state !== 'grabbed') a.lift = Math.max(0, a.lift - HUMAN.fallSpeed * dt);
   if (a.infection) {
     a.infection.t += dt;
     const progress = a.infection.t / a.infection.total;
@@ -252,6 +259,7 @@ function flee(s, a, m, dt) {
     Object.assign(a, { state: 'flee', goal: null, bolt: 0 });
   }
   a.calm = HUMAN.calmTime;
+  a.still = true;
   // 폭주 범위 안에서는 공포로 얼어붙는다. 살리려면 터지기 전에 처치해야 한다.
   if (s.actors.some((b) => b.area && b.floor === a.floor && a.x >= b.area.left && a.x <= b.area.right)) return;
   const away = a.x >= m.x ? 1 : -1;
@@ -263,7 +271,8 @@ function flee(s, a, m, dt) {
     a.bolt = left > 0 ? left * direction : 0;
   }
   const x = clampRoom(a.x + direction * HUMAN.fleeSpeed * dt);
-  if (x !== a.x) a.dir = direction;
+  a.still = x === a.x;
+  if (!a.still) a.dir = direction;
   a.x = x;
 }
 
@@ -297,6 +306,7 @@ function chooseTask(s, a) {
   a.goal = { x: spots.length > 0 ? pickOne(s, spots) : a.x, talkTo: null };
 }
 
+const approach = (from, to, most) => from + Math.max(-most, Math.min(most, to - from));
 const clampRoom = (x) => Math.min(FLOOR.roomRight, Math.max(FLOOR.roomLeft, x));
 
 function arrive(s, a) {
@@ -330,8 +340,7 @@ function leaveTalk(s, a) {
 function updateMonster(s, m, dt) {
   m.cooldown -= dt;
   m.grow = Math.min(1, m.grow + (dt * 0.7) / MONSTER.growTime);
-  m.sway = wave(s.time * 0.9 + m.id * 0.37) * 8;
-  m.bob = wave(s.time * 2.3 + m.id * 0.61) * 2;
+  m.bob = ROOMS[m.kind].monster.flies && !m.climb ? 3 + wave(m.clock * 0.7) * 3 : 0;
   if (m.state !== 'doomed') m.shake = 0;
   if (m.x > FLOOR.monsterRight) m.x = Math.max(FLOOR.monsterRight, m.x - 90 * dt); // 큰 몸이 건물 밖으로 나가지 않게
   if (m.flinch > 0) {
@@ -416,7 +425,7 @@ function hunt(s, m, dt) {
   let nearest = prey[0];
   for (const p of prey) if (Math.abs(p.x - m.x) < Math.abs(nearest.x - m.x)) nearest = p;
   const gap = nearest.x - m.x;
-  if (Math.abs(gap) <= MONSTER.reach) {
+  if (Math.abs(gap) <= ROOMS[m.kind].monster.reach) {
     m.state = 'attack';
     m.timer = s.params.attackTime;
     m.target = nearest.id;
@@ -437,7 +446,13 @@ function attack(s, m, dt) {
     return decide(s, m);
   }
   m.timer -= dt;
-  victim.lift = Math.min(30, victim.lift + 160 * dt);
+  // 팔 길이만큼 물러서며 손끝으로 들어 올린다
+  const { reach, grip } = ROOMS[m.kind].monster;
+  const slide = MONSTER.dragSpeed * dt;
+  const stand = Math.min(FLOOR.monsterRight, Math.max(FLOOR.roomLeft, victim.x - m.dir * reach));
+  m.x = approach(m.x, stand, slide);
+  victim.x = clampRoom(approach(victim.x, m.x + m.dir * reach, slide));
+  victim.lift = approach(victim.lift, grip, MONSTER.liftSpeed * dt);
   if (m.timer > 0) return;
   m.target = null;
   m.kills++;
@@ -494,6 +509,7 @@ function climb(s, m, dt) {
   m.floor = m.climb.p < 0.5 ? m.climb.from : m.climb.to;
   if (m.climb.p >= 1) {
     m.climb = null;
+    m.dir = 1; // 방 안쪽을 보며 나온다
     decide(s, m);
   }
 }
@@ -505,7 +521,7 @@ function removeActor(s, a, cause) {
   s.actors = s.actors.filter((b) => b !== a);
   emit(s, 'death', { id: a.id, actor: a.type, infected: Boolean(a.infection), cause, floor: a.floor, x: a.x, y: footY(a) });
   if (a.type === 'human') {
-    s.corpses.push({ floor: a.floor, x: a.x, lane: a.lane, dir: a.dir });
+    s.corpses.push({ id: a.id, look: a.look, floor: a.floor, x: a.x, lane: a.lane, dir: a.dir, lift: a.lift, age: 0 });
     for (const m of s.actors) if (m.target === a.id) m.target = null;
   }
 }
@@ -518,7 +534,6 @@ function killMonster(s, m, cause) {
   // 붙잡힌 직원은 다른 괴물이 붙잡고 있지 않으면 풀려난다.
   if (victim?.state === 'grabbed' && !s.actors.some((b) => b.target === victim.id)) {
     victim.state = 'work';
-    victim.lift = 0;
     victim.timer = 1.5;
     emit(s, 'rescue', { floor: victim.floor, x: victim.x, y: footY(victim) });
   }

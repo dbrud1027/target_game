@@ -1,52 +1,61 @@
-// 캐릭터 크기와 피격 범위. 그리기와 명중 판정이 모두 이 값을 쓰므로 "보이는 곳 = 맞는 곳"이다.
-// 월드 좌표: x 는 건물 왼쪽 끝이 0, y 는 1층 바닥이 0이고 위로 갈수록 커진다.
-import { FLOOR } from './config.js';
+// 캐릭터의 자세와 피격 범위. 그리기와 명중 판정이 모두 같은 자세(pose)와 그림의 윤곽(hitmasks.js)을 쓰므로 "보이는 곳 = 맞는 곳"이다.
+// 월드 좌표: x 는 건물 왼쪽 끝이 0, y 는 1층 바닥이 0이고 위로 갈수록 커진다. 그림 좌표는 도트이고 발밑 가운데가 (0, 0).
+import { DOT, FLOOR, ROOMS } from './config.js';
+import { HITS } from './hitmasks.js';
 
-// 그림 한 장의 크기. 괴물은 천장(바닥에서 약 150)까지 닿는다.
-export const BODY = { human: { w: 13, h: 35 }, monster: { w: 84, h: 146 } };
-const LANE_GAP = 4;
+const LANE_GAP = 2; // 앞줄에 선 사람일수록 화면 아래쪽에 그린다
+const cycle = (a, fps, frames) => frames[Math.floor(a.clock * fps) % frames.length];
 
-// 발밑 가운데를 (0, 0) 으로 하고 오른쪽을 볼 때의 신체 부위. x 는 가운데, y 는 아래쪽 끝.
-const HUMAN_PARTS = [
-  { part: 'body', x: 0, y: 0, w: 13, h: 24 },
-  { part: 'head', x: 0, y: 24, w: 11, h: 11 },
-];
-
-function monsterParts(a) {
-  // 계단은 좁아서 두 팔을 위로 뻗고 기어오른다
-  const climbing = Boolean(a.climb);
-  const back = climbing ? { x: -17, y: 92, w: 14, h: 50 } : { x: -31, y: 38, w: 14, h: 68 };
-  const arm = climbing
-    ? { x: 17, y: 84, w: 14, h: 50 }
-    : a.state === 'attack' ? { x: 42, y: 40, w: 44, h: 17 } : a.state === 'charge' ? { x: 31, y: 92, w: 15, h: 52 } : { x: 31, y: 34, w: 15, h: 72 };
-  return [
-    { part: 'arm', ...back },
-    { part: 'leg', x: -14, y: 0, w: 17, h: 42 },
-    { part: 'leg', x: 13, y: 0, w: 17, h: 42 },
-    { part: 'body', x: 0, y: 38, w: 50, h: 74 },
-    { part: 'arm', ...arm },
-    { part: 'head', x: 6 + a.sway, y: 108 + a.bob, w: 36, h: 34 },
-  ];
+function staffFrame(a) {
+  if (a.state === 'grabbed') return cycle(a, 7, ['grab1', 'grab2']);
+  const sick = a.infection ? a.infection.t / a.infection.total : 0;
+  if (sick >= 0.8) return cycle(a, 10, ['transform', 'convulse', 'transform']);
+  if (sick >= 0.5) return cycle(a, 7, ['convulse', 'sick']);
+  if (sick > 0 && a.shake !== 0) return 'sick'; // 초반에는 움찔할 때만 드러난다
+  switch (a.state) {
+    case 'flee': return a.still ? 'freeze' : cycle(a, 9, ['run1', 'run2']);
+    case 'walk': return cycle(a, 6, ['walk1', 'idle', 'walk2', 'idle']);
+    case 'talk': return cycle(a, 1.6, ['talk', 'idle']);
+    default: return cycle(a, 0.4, [0, 0, 0, 1]) ? 'idle' : cycle(a, 5, ['work1', 'work2']);
+  }
 }
 
-// 지금 자세의 신체 부위. 뒤에서 앞 순서
-export function bodyParts(a) {
-  if (a.type === 'human') return HUMAN_PARTS;
+function monsterFrame(a) {
+  if (a.climb) return 'climb';
+  if (a.state === 'charge') return 'charge';
+  if (a.flinch > 0 || a.state === 'doomed') return 'hurt';
+  if (a.state === 'attack') return 'attack';
+  return cycle(a, a.state === 'rest' ? 1.5 : 3.2, ['move1', 'move2']);
+}
+
+// 지금 보이는 그림: 시트, 자세, 방향(1 오른쪽, -1 왼쪽), 크기 배율
+export function pose(a) {
   const side = a.dir < 0 ? -1 : 1;
-  return monsterParts(a).map((p) => ({ part: p.part, x: p.x * side * a.grow, y: p.y * a.grow, w: p.w * a.grow, h: p.h * a.grow }));
+  if (a.type === 'human') return { sheet: 'staff', frame: `${a.look}_${staffFrame(a)}`, side, size: 1 };
+  return { sheet: `m_${ROOMS[a.kind].id}`, frame: monsterFrame(a), side, size: a.grow };
 }
 
 export function footY(a) {
-  const base = FLOOR.base + a.lane * LANE_GAP + (a.lift ?? 0);
+  const base = FLOOR.base + (a.lane - 2) * LANE_GAP + (a.lift ?? 0) + (a.bob ?? 0);
   if (!a.climb) return a.floor * FLOOR.h + base;
   const { from, to, p } = a.climb;
   return (from + (to - from) * p) * FLOOR.h + base;
 }
 
-// 특정 부위의 가운데 월드 좌표
+// 특정 부위의 가운데 월드 좌표. 사람은 부위를 나누지 않는다
 export function partCenter(a, part) {
-  const p = bodyParts(a).find((q) => q.part === part);
-  return { x: a.x + a.shake + p.x, y: footY(a) + p.y + p.h / 2 };
+  const { sheet, frame, side, size } = pose(a);
+  const hit = HITS[sheet][frame];
+  const [x, y] = (part === 'head' && hit.headAt) || hit.bodyAt;
+  return { x: a.x + a.shake + (x * side * size) / DOT, y: footY(a) + (y * size) / DOT };
+}
+
+// 그림이 차지하는 월드 좌표 범위
+export function bounds(a) {
+  const { sheet, frame, side, size } = pose(a);
+  const [x0, , x1, top] = HITS[sheet][frame].box;
+  const ends = [x0, x1].map((x) => a.x + a.shake + (x * side * size) / DOT);
+  return { left: Math.min(...ends), right: Math.max(...ends), bottom: footY(a), top: footY(a) + (top * size) / DOT };
 }
 
 // 뒤에서 앞 순서. 사람은 항상 괴물 앞에 있으므로, 괴물 몸통을 쏘다 앞을 지나는 직원을 맞힐 수 있다.
@@ -56,13 +65,34 @@ export function drawOrder(actors) {
   );
 }
 
-// 그 자리에서 가장 앞에 보이는 캐릭터와 부위
+// 윤곽 글자("aabbccdd.aabb...")를 줄마다 [왼쪽, 오른쪽, ...] 숫자로 풀어 둔다
+const outlines = new Map();
+function outline(sheet, frame) {
+  const key = `${sheet}/${frame}`;
+  if (!outlines.has(key)) {
+    const rows = HITS[sheet][frame].rows.split('.');
+    outlines.set(key, rows.map((row) => (row.match(/../g) ?? []).map((two) => parseInt(two, 36) - 200)));
+  }
+  return outlines.get(key);
+}
+
+// (x, y) 에 맞은 부위. 빗나가면 null
+function partAt(a, x, y) {
+  const { sheet, frame, side, size } = pose(a);
+  const dx = ((x - a.x - a.shake) * side * DOT) / size;
+  const up = ((y - footY(a)) * DOT) / size;
+  const row = up < 0 ? null : outline(sheet, frame)[Math.floor(up / HITS[sheet].step)];
+  if (!row?.some((from, i) => i % 2 === 0 && dx >= from && dx < row[i + 1])) return null;
+  const head = HITS[sheet][frame].head;
+  return head && dx >= head[0] && dx < head[2] && up >= head[1] && up < head[3] ? 'head' : 'body';
+}
+
+// 그 자리에서 가장 앞에 보이는 캐릭터와 부위. 건물 밖으로 나간 부분은 벽에 가려 보이지 않으므로 맞지 않는다
 export function hitAt(actors, x, y) {
+  if (x < 0 || x > FLOOR.w) return null;
   for (const a of drawOrder(actors).reverse()) {
-    const dx = x - a.x - a.shake;
-    const dy = y - footY(a);
-    const hit = bodyParts(a).findLast((p) => Math.abs(dx - p.x) <= p.w / 2 && dy >= p.y && dy <= p.y + p.h);
-    if (hit) return { actor: a, part: hit.part };
+    const part = partAt(a, x, y);
+    if (part) return { actor: a, part };
   }
   return null;
 }

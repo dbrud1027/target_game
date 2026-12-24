@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLOOR, MONSTER, ROOMS, RULES, SHUTTER, TICK, levelParams } from '../../public/src/config.js';
-import { BODY, bodyParts, partCenter } from '../../public/src/geometry.js';
+import { bounds, footY, hitAt, partCenter, pose } from '../../public/src/geometry.js';
 import { createGame, shoot, staffAlive, step } from '../../public/src/sim.js';
 import { SKILLS, play } from '../../scripts/bot.mjs';
 import { advance, aimAt, humansOn, keepOnly, monsters, quietGame, turn, until } from './helpers.mjs';
@@ -82,11 +82,12 @@ test('괴물은 천장에 닿을 만큼 크고, 사람 크기에서 순식간에
   const a = humansOn(s, 1)[0];
   a.infection = { t: 0, total: 0.001 };
   step(s, TICK);
-  const height = () => Math.max(...bodyParts(a).map((p) => p.y + p.h));
-  assert.ok(height() < BODY.human.h * 1.5);
-  advance(s, 1);
+  const height = () => bounds(a).top - footY(a);
+  assert.ok(height() < 50, '갓 변했을 때는 사람만 하다');
+  a.hp = a.maxHp = 99;
+  advance(s, 0.5);
   const room = FLOOR.h - FLOOR.base;
-  assert.ok(height() >= room * 0.8 && height() <= room, `키 ${height()} / 천장 ${room}`);
+  assert.ok(height() >= room * 0.75 && height() <= room, `키 ${height()} / 천장 ${room}`);
 });
 
 test('머리는 급소라 몸통보다 세 배 아프다', () => {
@@ -100,6 +101,64 @@ test('머리는 급소라 몸통보다 세 배 아프다', () => {
   assert.equal(s.kills, 0);
   assert.equal(aimAt(s, m, 'head'), 'monster');
   assert.equal(s.kills, 1);
+});
+
+test('시설마다 다른 괴물이 나오고, 모든 자세에서 머리와 몸을 겨눈 자리에 그대로 맞는다', () => {
+  const s = quietGame(5, 3);
+  const kinds = s.floors.map((f) => {
+    const m = turn(s, humansOn(s, f.index)[0], 99);
+    const poses = [{ state: 'rest' }, { state: 'rest', clock: 0.8 }, { state: 'attack' }, { state: 'charge' }, { flinch: 1 }, { climb: { from: f.index, to: f.index + 1, p: 0.3 } }];
+    const seen = new Set();
+    for (const change of poses) {
+      for (const dir of [-1, 1]) {
+        const a = { ...m, x: 270, shake: 0, flinch: 0, clock: 0, ...change, dir };
+        seen.add(pose(a).frame);
+        for (const part of ['head', 'body']) {
+          const { x, y } = partCenter(a, part);
+          assert.equal(hitAt([a], x, y)?.part, part, `${pose(a).sheet} ${pose(a).frame} ${part}`);
+        }
+        const { left, right, top } = bounds(a);
+        assert.equal(hitAt([a], left - 1, footY(a) + 40), null);
+        assert.equal(hitAt([a], right + 1, footY(a) + 40), null);
+        assert.equal(hitAt([a], a.x, top + 1), null);
+      }
+    }
+    assert.equal(seen.size, 6, '여섯 자세를 모두 확인했다');
+    return pose(m).sheet;
+  });
+  assert.equal(new Set(kinds).size, 7);
+});
+
+test('직원은 남녀가 섞여 나오고, 가느다란 몸의 윤곽대로만 맞는다', () => {
+  const looks = new Set();
+  for (let seed = 1; seed <= 5; seed++) for (const a of quietGame(3, seed).actors) looks.add(a.look);
+  assert.deepEqual([...looks].sort(), ['man', 'woman']);
+  const a = { ...quietGame().actors[0], x: 200, clock: 0, state: 'work' };
+  const { x, y } = partCenter(a, 'body');
+  assert.ok(hitAt([a], x, y));
+  assert.equal(hitAt([a], x + 20, y + 14), null, '옆 허공은 맞지 않는다');
+  assert.equal(hitAt([a], x, bounds(a).top + 2), null, '머리 위 허공은 맞지 않는다');
+});
+
+test('잡힌 직원은 괴물의 손끝에 들리고, 풀려나면 바닥으로 떨어진다', () => {
+  for (let floor = 0; floor < 7; floor++) {
+    const s = quietGame(5, 3);
+    const [a, b] = keepOnly(s, floor, 2);
+    a.x = 300;
+    b.x = 330;
+    const m = turn(s, a, 1);
+    Object.assign(s.params, { attackTime: 1.2 });
+    assert.ok(until(s, () => b.state === 'grabbed', 8));
+    advance(s, 1);
+    const { reach, grip } = ROOMS[m.kind].monster;
+    assert.ok(Math.abs(Math.abs(b.x - m.x) - reach) < 6, `${ROOMS[floor].name}: 거리 ${Math.abs(b.x - m.x)} / 팔 ${reach}`);
+    assert.equal(b.lift, grip);
+    assert.equal(aimAt(s, m), 'monster');
+    advance(s, 0.1);
+    assert.ok(b.lift > 0 && b.lift < grip, '떨어지는 중');
+    advance(s, 0.5);
+    assert.equal(b.lift, 0);
+  }
 });
 
 test('맞은 괴물은 멈칫하고 뒤로 밀린다', () => {
@@ -124,7 +183,8 @@ test('괴물은 건물 밖으로 거의 나가지 않고, 맞아도 순간이동
   Object.assign(m, { x: FLOOR.stairX, climb: { from: 1, to: 2, p: 0.2 }, state: 'climb' });
   for (const dir of [-1, 1]) {
     m.dir = dir;
-    for (const p of bodyParts(m)) assert.ok(m.x + p.x - p.w / 2 >= -14, `계단에서 ${p.part} 이 밖으로 나감`);
+    const { left, right } = bounds(m);
+    assert.ok(left >= -14 && right <= FLOOR.roomLeft, `계단통 안에 들어간다: ${left} ~ ${right}`);
   }
   Object.assign(m, { climb: null, state: 'toStairs', x: FLOOR.stairX + 4 });
   const { x } = m;
@@ -458,7 +518,6 @@ test('여러 레벨을 이어서 플레이해도 값이 깨지지 않는다', ()
           assert.ok(s.floors[a.floor], '존재하는 층에 있다');
           if (a.type === 'human') assert.equal(s.floors[a.floor].status, 'open', '셔터 안에 사람이 갇히지 않는다');
           if (a.state === 'grabbed') assert.ok(s.actors.some((m) => m.target === a.id), '붙잡은 괴물이 있다');
-          else if (a.type === 'human') assert.equal(a.lift, 0, '붙잡히지 않은 직원은 바닥에 있다');
         }
       },
     });

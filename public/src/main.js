@@ -4,6 +4,8 @@ import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
 import { FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
 import { partCenter } from './geometry.js';
+import { loadImages } from './images.js';
+import { setup as setupLight } from './light.js';
 import { render } from './render.js';
 import { createGame, shoot, staffAlive, step, timeLeft } from './sim.js';
 import { fitView, screenToWorld, worldToScreen } from './viewport.js';
@@ -87,10 +89,14 @@ function newGame() {
 const roomName = (floor) => ROOMS[floor % ROOMS.length].name;
 const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
+function showRecord() {
+  $('title-best').textContent = best > 0 ? `최고 기록: 레벨 ${best}` : '';
+}
+
 function showTitle() {
   newGame();
   game.nextInfection = Infinity; // 배경에서는 아직 평화롭게 야근 중
-  $('title-best').textContent = best > 0 ? `최고 기록: 레벨 ${best}` : '';
+  showRecord();
   sound.suspend();
   show('title');
 }
@@ -344,8 +350,19 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+showRecord();
+try {
+  await loadImages();
+} catch (error) {
+  $('start').textContent = '그림을 불러오지 못했습니다. 새로고침해 주세요';
+  throw error;
+}
+setupLight();
+$('start').textContent = '근무 시작';
+$('start').disabled = false;
 resize();
 showTitle();
+last = performance.now();
 requestAnimationFrame(frame);
 
 if (debug) {
