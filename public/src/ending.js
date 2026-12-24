@@ -2,12 +2,15 @@
 import { DOT, VIEW } from './config.js';
 import { images, sprite } from './images.js';
 import { SHEETS } from './sheets.js';
+import { loadNumber, save } from './storage.js';
 
 const W = 960; // 일러스트의 폭
 const H = VIEW.h * DOT;
+const ARTS = 3; // 엔딩마다 일러스트가 세 장
 const FADE = 70; // 넓은 화면에서 그림의 끝이 어두워지는 폭
 
 // 시각은 모두 게임이 끝난 순간부터의 초. dark: 화면이 꺼지는 때, lit: 일러스트가 떠오르는 때, text: 결과 글자가 나오는 때
+// art 뒤에 1, 2, 3 이 붙은 그림이 그 엔딩을 볼 때마다 차례로 나온다
 const SCENES = {
   wiped: { art: 'end_wiped', dark: [0.6, 0.86], lit: [1.5, 2.9], text: 2.3, cues: [[0.1, 'swoop'], [0.62, 'grab']] },
   mistakes: { art: 'end_fired', dark: [1.1, 1.7], lit: [2.1, 3.5], text: 2.9, cues: [[0.1, 'gateFall'], [0.44, 'gateSlam']] },
@@ -23,10 +26,16 @@ export class Ending {
   constructor(sound) {
     this.sound = sound;
     this.scene = null;
+    this.art = null;
+    // 다음에 나올 그림의 순서(0부터). 엔딩마다 따로 세고, 게임을 껐다 켜도 이어진다
+    this.next = Object.fromEntries(Object.keys(SCENES).map((reason) => [reason, Math.trunc(loadNumber(`ending.${reason}`, 0, ARTS - 1, 0))]));
   }
 
   start(reason) {
     this.scene = SCENES[reason];
+    this.art = `${this.scene.art}_${this.next[reason] + 1}`;
+    this.next[reason] = (this.next[reason] + 1) % ARTS;
+    save(`ending.${reason}`, this.next[reason]);
     this.age = 0;
     this.told = 0;
     this.dust = [];
@@ -129,7 +138,7 @@ export class Ending {
   illustration(ctx, wide) {
     const light = between(this.age, this.scene.lit);
     if (light <= 0) return;
-    const image = images[this.scene.art];
+    const image = images[this.art];
     const x0 = Math.round((wide - W) / 2);
     ctx.drawImage(image, x0, 0);
     if (x0 > 0) this.edges(ctx, x0);

@@ -344,10 +344,10 @@ def title(name):
     return save(name, a)
 
 
-ENDING = {'end_wiped': 1, 'end_fired': 1}  # 게임에 넣을 엔딩 일러스트의 시안 번호
+ENDINGS = [f'end_{reason}_{n}' for reason in ('wiped', 'fired') for n in (1, 2, 3)]
 
 
-def paint(name):
+def ending(name):
     """엔딩 일러스트를 회색, 살색, 피, 붉은 글씨만으로 옮긴다"""
     from scipy.ndimage import binary_dilation, gaussian_filter, label, maximum_filter, median_filter, minimum_filter
 
@@ -369,7 +369,7 @@ def paint(name):
             even[:] = np.median(even[faces == k], 0)
         part = binary_dilation(faces == k, iterations=2) & (a <= 3) & (np.abs(light - even.sum(2)) <= 9)
         a = np.where(part, px.quantize(even, range(GREYS)), a)
-    return stamp(a)
+    return save(name, stamp(a))
 
 
 FIRED = """
@@ -401,14 +401,6 @@ def stamp(a):
             if dot == '#':
                 a[top + y, left + x] = red
     return a
-
-
-def draft(name):
-    """기획자가 고를 엔딩 시안. 고르는 화면(public/endings.html)에서만 쓴다"""
-    folder = px.ROOT / 'public' / 'endings'
-    folder.mkdir(exist_ok=True)
-    px.to_image(paint(name)).save(folder / f'{name}.png', optimize=True)
-    return {}
 
 
 def hand(name):
@@ -531,10 +523,8 @@ def bullet(name):
 def job(name):
     if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, 'end_hand': hand, 'end_bars': bars, 'option': icon, 'mark': icon, **dict.fromkeys(KEYS, button)}):
         return special[name](name)
-    if name in ENDING:
-        return save(name, paint(f'{name}_{ENDING[name]}'))
-    if name[:-2] in ENDING:
-        return draft(name)
+    if name in ENDINGS:
+        return ending(name)
     if name == 'staff':
         return staff()
     if name == 'lamps':
@@ -567,7 +557,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', 'option', 'mark', 'end_hand', 'end_bars', *ENDING, *KEYS]
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', 'option', 'mark', 'end_hand', 'end_bars', *ENDINGS, *KEYS]
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):

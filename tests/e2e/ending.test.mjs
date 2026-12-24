@@ -3,8 +3,8 @@ import test from 'node:test';
 import { openGame } from './helpers.mjs';
 
 const CASES = {
-  wiped: { art: 'end_wiped', sounds: ['swoop', 'grab'] },
-  mistakes: { art: 'end_fired', sounds: ['gateFall', 'gateSlam'] },
+  wiped: { art: 'end_wiped_1', sounds: ['swoop', 'grab'] },
+  mistakes: { art: 'end_fired_1', sounds: ['gateFall', 'gateSlam'] },
 };
 
 for (const [reason, { art, sounds }] of Object.entries(CASES)) {
@@ -73,3 +73,30 @@ for (const [reason, { art, sounds }] of Object.entries(CASES)) {
     assert.deepEqual(game.errors, []);
   });
 }
+
+test('같은 방식으로 게임 오버될 때마다 1, 2, 3번 그림이 차례로 나오고 다시 1번으로 돌아간다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  // 게임을 그 까닭으로 끝내고, 결과 화면까지 가서 그려진 그림의 이름을 본다
+  const lose = async (reason) => {
+    await game.start();
+    await page.evaluate((why) => {
+      __game.state.over = { reason: why };
+      __game.state.events.push({ type: 'over', reason: why, kind: 0 });
+    }, reason);
+    await page.waitForFunction(() => __game.screen === 'ending');
+    await page.evaluate(() => (__game.ending.age = __game.ending.scene.text)); // 연출은 건너뛴다
+    await page.waitForFunction(() => __game.screen === 'result');
+    const art = await game.state(() => __game.ending.art);
+    await page.click('#result-quit');
+    return art;
+  };
+  const seen = [];
+  for (const reason of ['wiped', 'wiped', 'mistakes', 'wiped']) seen.push(await lose(reason));
+  assert.deepEqual(seen, ['end_wiped_1', 'end_wiped_2', 'end_fired_1', 'end_wiped_3'], '두 엔딩은 따로 센다');
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__game);
+  assert.deepEqual([await lose('wiped'), await lose('mistakes')], ['end_wiped_1', 'end_fired_2'], '게임을 껐다 켜도 이어지고, 3번 다음은 다시 1번');
+  assert.deepEqual(game.errors, []);
+});

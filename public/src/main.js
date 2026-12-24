@@ -8,7 +8,7 @@ import { Director } from './director.js';
 import { Ending } from './ending.js';
 import { partCenter } from './geometry.js';
 import { Guide } from './guide.js';
-import { images, loadImages } from './images.js';
+import { loadImages } from './images.js';
 import { setup as setupLight } from './light.js';
 import { setupOptions } from './options.js';
 import { isCulprit, render } from './render.js';
@@ -153,7 +153,7 @@ function start() {
 function showResult() {
   const { reason } = game.over;
   const { level } = game.params;
-  if (!game.rehearsal) saveBest(level);
+  saveBest(level);
   $('result-level').textContent = `레벨 ${level}`;
   $('result-reason').textContent = {
     wiped: '야근하던 직원이 모두 사라졌습니다.',
@@ -499,14 +499,6 @@ if (debug) {
     ending,
     aim,
     sound,
-    // 새 게임을 바로 게임 오버로 끝낸다. 엔딩 시안을 고르는 화면(endings.html)이 그림을 바꿔 끼워 쓴다
-    finish(reason, art = {}) {
-      Object.assign(images, art);
-      start();
-      game.rehearsal = true; // 최고 기록에 남기지 않는다
-      game.over = { reason };
-      game.events.push({ type: 'over', reason, kind: 0 });
-    },
     // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
     locate(id, part = 'body') {
       const a = game.actors.find((b) => b.id === id);

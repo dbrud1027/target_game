@@ -2,6 +2,26 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-25 00:03 · 엔딩 일러스트 6장을 모두 게임에 넣음. 같은 방식으로 게임 오버될 때마다 1, 2, 3번이 차례로 나오고 다시 1번으로 돌아감(두 엔딩은 따로 세고, 껐다 켜도 이어짐). 시안 고르는 화면은 삭제
+
+- 기획자가 시안을 모두 쓰기로 함. 규칙은 그대로라 승률 변화 없음
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 삭제: `public/endings.html`
+  - 삭제: `public/sprites/end_fired.png`
+  - 이름 변경: `public/endings/end_fired_1.png → public/sprites/end_fired_1.png`
+  - 이름 변경: `public/endings/end_fired_2.png → public/sprites/end_fired_2.png`
+  - 이름 변경: `public/endings/end_fired_3.png → public/sprites/end_fired_3.png`
+  - 삭제: `public/sprites/end_wiped.png`
+  - 이름 변경: `public/endings/end_wiped_1.png → public/sprites/end_wiped_1.png`
+  - 이름 변경: `public/endings/end_wiped_2.png → public/sprites/end_wiped_2.png`
+  - 이름 변경: `public/endings/end_wiped_3.png → public/sprites/end_wiped_3.png`
+  - 수정: `public/src/ending.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/sheets.js`
+  - 수정: `tests/e2e/ending.test.mjs`
+
 ## 2026-12-24 23:57 · 게임 오버 연출 고도화: 전멸하면 괴물의 손이 화면을 덮치고, 오사 3번이면 감옥 창살이 내려온 뒤 화면이 꺼졌다가 엔딩 일러스트가 떠오름. 일러스트 시안 3장씩과 고르는 화면(/endings.html), 연출 효과음 추가
 
 - 게임이 끝나는 순간을 더 인상적으로 만들고, 기획자가 엔딩 일러스트를 고를 수 있게. 지금은 임시로 둘 다 1번을 넣어 둠. 규칙은 그대로라 승률 변화 없음
