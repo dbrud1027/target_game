@@ -1,13 +1,17 @@
 // 입력, 화면 전환, 최고 기록, 게임 루프.
+import { Aim } from './aim.js';
 import { Sound } from './audio.js';
 import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
 import { DOT, FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
 import { Director } from './director.js';
 import { partCenter } from './geometry.js';
+import { Guide } from './guide.js';
 import { loadImages } from './images.js';
 import { setup as setupLight } from './light.js';
+import { setupOptions } from './options.js';
 import { render } from './render.js';
 import { createGame, shoot, staffAlive, step, timeLeft } from './sim.js';
+import { load, loadNumber, save } from './storage.js';
 import { Title } from './title.js';
 import { fitView, screenToWorld, worldToScreen } from './viewport.js';
 
@@ -16,11 +20,12 @@ const query = new URLSearchParams(location.search);
 const debug = query.has('debug');
 const canvas = $('stage');
 const ctx = canvas.getContext('2d', { alpha: false });
-const BEST_KEY = 'nightshift.best';
+const windowed = query.has('windowed'); // 개발용: 전체화면과 마우스 고정을 쓰지 않는다
 
-let best = readBest();
+let best = Math.trunc(loadNumber('best', 1, 999, 0)); // 망가진 값은 없는 것으로 본다
 let bestBefore = best; // 이번 도전을 시작할 때의 최고 기록
-let screen = 'title'; // title | playing | pause | ending | result
+let screen = 'title'; // title | guide | options | playing | pause | ending | result
+let optionsFrom = 'title'; // 옵션을 닫으면 돌아갈 화면
 let view;
 let dpr = 1;
 let game;
@@ -29,31 +34,19 @@ let debt = 0; // 아직 계산하지 않은 시간
 let last = performance.now();
 let clock = 0;
 let endingLeft = 0;
-let wantsFullscreen = false;
 let curtain = 0; // 타이틀에서 넘어온 뒤 걷히는 어둠
+let startedAt = 0;
+let pausedAt = 0;
 let armedAt = 0; // 이 시각 전의 클릭은 버튼을 누르던 클릭으로 보고 쏘지 않는다
-const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+const aim = new Aim(canvas);
 const sound = new Sound();
 const director = new Director(sound);
 const title = new Title();
 
-function readBest() {
-  try {
-    const saved = Number(localStorage.getItem(BEST_KEY));
-    return Number.isInteger(saved) && saved > 0 && saved < 1000 ? saved : 0; // 망가진 값은 없는 것으로 본다
-  } catch {
-    return 0; // 저장소가 막힌 브라우저에서도 플레이는 된다
-  }
-}
-
 function saveBest(level) {
   if (level <= best) return;
   best = level;
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // 저장하지 못하면 이번 실행 동안만 유지된다
-  }
+  save('best', best);
 }
 
 // ───────────── 화면 ─────────────
@@ -67,17 +60,22 @@ function resize() {
   document.body.classList.toggle('narrow', (view.w - FLOOR.w) / 2 < 50);
   document.documentElement.style.setProperty('--u', `${view.scale}px`);
   document.documentElement.style.setProperty('--top', `${view.top}px`);
+  title.place(view, { start: $('start'), option: $('option') });
 }
 
 function show(next) {
   screen = next;
-  const overlay = next === 'title' || next === 'pause' || next === 'result';
+  const overlay = next !== 'playing' && next !== 'ending';
+  if (overlay) aim.release();
   $('screen').hidden = !overlay;
   $('screen').classList.toggle('clear', next === 'title');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== next;
-  $('hud').hidden = next === 'title';
+  $('hud').hidden = next === 'guide' || onTitle();
   document.body.classList.toggle('playing', !overlay);
 }
+
+// 타이틀 그림이 보이는 화면인가
+const onTitle = () => screen === 'title' || (screen === 'options' && optionsFrom === 'title');
 
 function newGame() {
   // 시작 레벨과 시드 지정은 테스트용(?debug=1)일 때만 듣는다
@@ -107,7 +105,24 @@ function showTitle() {
   show('title');
 }
 
-// START 버튼을 쏜다. 총알 자국이 남고 사무실 불이 모두 나간 뒤 게임이 시작된다
+// START 를 쏜 뒤 나오는 게임 방법. 뒤에서는 아직 평화롭게 야근 중이다
+function showGuide() {
+  newGame();
+  game.nextInfection = Infinity;
+  guide.show(0);
+  show('guide');
+  curtain = 1;
+  enterFullscreen();
+  $('guide-start').focus({ focusVisible: false });
+}
+
+function openOptions() {
+  optionsFrom = screen;
+  refreshOptions();
+  show('options');
+}
+
+// START 버튼을 쏜다. 총알 자국이 남고 사무실 불이 모두 나간 뒤 게임 방법으로 넘어간다
 function shootStart(e) {
   const box = $('start').getBoundingClientRect();
   const dots = DOT / view.scale;
@@ -123,8 +138,10 @@ function start() {
   bestBefore = best;
   newGame();
   show('playing');
-  armedAt = performance.now() + 350;
+  startedAt = performance.now();
+  armedAt = startedAt + 350;
   sound.start();
+  holdMouse();
   enterFullscreen();
   banner(`레벨 ${game.params.level}`, `${minutes(game.params.duration)} 동안 버티세요`);
 }
@@ -258,24 +275,42 @@ function announce(event) {
 
 // ───────────── 입력 ─────────────
 
+// 전체화면으로 할지는 유저가 고른다. 처음 값은 켜짐
+const fullscreen = {
+  on: load('fullscreen') !== '0',
+  set(on) {
+    this.on = on;
+    save('fullscreen', on ? 1 : 0);
+    if (on) enterFullscreen();
+    else if (document.fullscreenElement) document.exitFullscreen();
+  },
+};
+
 function enterFullscreen() {
-  if (query.has('windowed') || document.fullscreenElement) return;
-  wantsFullscreen = true;
+  if (windowed || !fullscreen.on || document.fullscreenElement) return;
   document.documentElement.requestFullscreen?.().catch(() => {}); // 막혀도 창 모드로 계속한다. 다음 버튼 클릭 때 다시 시도
+}
+
+// 전체화면 요청이 클릭 권한을 써 버리므로 항상 그보다 먼저 부른다
+function holdMouse(fresh = true) {
+  if (!windowed) aim.lock(fresh);
 }
 
 function pause() {
   if (screen === 'ending') sound.suspend();
   if (screen !== 'playing') return;
+  pausedAt = performance.now();
   sound.suspend();
   show('pause');
 }
 
 function resume() {
   show('playing');
-  armedAt = performance.now() + 350;
+  startedAt = performance.now();
+  armedAt = startedAt + 350;
   sound.resume();
-  if (wantsFullscreen) enterFullscreen();
+  holdMouse();
+  enterFullscreen();
 }
 
 addEventListener('resize', resize);
@@ -284,9 +319,14 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) pause(); // 전체화면에서 ESC 를 누르면 브라우저가 전체화면부터 끈다
 });
+// 붙잡아 둔 마우스를 ESC 로 놓으면 멈춘다. 전체화면으로 바뀌면서 풀린 것이면 다시 붙잡는다
+document.addEventListener('pointerlockchange', () => {
+  if (aim.locked || screen !== 'playing') return;
+  if (performance.now() - startedAt < 1000) holdMouse(false);
+  else pause();
+});
 addEventListener('pointermove', (e) => {
-  pointer.x = e.clientX;
-  pointer.y = e.clientY;
+  aim.move(e, { left: 0, right: innerWidth - 1, top: view?.top ?? 0, bottom: innerHeight - 1 - (view?.top ?? 0) });
 });
 addEventListener(
   'wheel',
@@ -299,30 +339,50 @@ addEventListener(
 // pointerdown 은 다른 버튼이 이미 눌려 있으면 오지 않아 연사가 씹히므로 mousedown 을 쓴다
 canvas.addEventListener('mousedown', (e) => {
   if (screen !== 'playing' || e.button !== 0 || performance.now() < armedAt) return;
-  pointer.x = e.clientX;
-  pointer.y = e.clientY;
-  if (e.clientY < view.top || e.clientY > view.top + VIEW.h * view.scale) return; // 화면 밖 검은 띠
+  if (!aim.locked) {
+    aim.x = e.clientX;
+    aim.y = e.clientY;
+    holdMouse(false);
+  }
+  if (aim.y < view.top || aim.y > view.top + VIEW.h * view.scale) return; // 화면 밖 검은 띠
   // 화면이 흔들린 만큼 되돌려, 흔들리는 중에도 보이는 곳에 맞는다
   const { x, y } = director.offset;
-  const target = screenToWorld(view, camera.position, e.clientX - x * view.scale, e.clientY - y * view.scale);
+  const target = screenToWorld(view, camera.position, aim.x - x * view.scale, aim.y - y * view.scale);
   shoot(game, target.x, target.y);
 });
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Escape') {
     if (screen === 'playing') pause();
+    else if (screen === 'options') show(optionsFrom);
     // 전체화면 복귀는 브라우저가 클릭에만 허용하므로, 창 모드일 때만 ESC 로 바로 이어 한다
-    else if (screen === 'pause' && !wantsFullscreen) resume();
+    else if (screen === 'pause' && (windowed || !fullscreen.on) && performance.now() - pausedAt > 300) resume();
   } else if (e.code === 'KeyM') {
-    feed(sound.toggleMute() ? '소리 끔' : '소리 켬');
+    sound.setMuted(!sound.muted);
+    feed(sound.muted ? '소리 끔' : '소리 켬');
+    refreshOptions();
   } else if (e.code === 'KeyF') {
-    if (document.fullscreenElement) {
-      wantsFullscreen = false;
-      document.exitFullscreen();
-    } else enterFullscreen();
-  }
+    fullscreen.set(!document.fullscreenElement);
+    refreshOptions();
+  } else if (screen === 'guide' && e.code === 'ArrowLeft') guide.turn(-1);
+  else if (screen === 'guide' && e.code === 'ArrowRight') guide.turn(1);
+});
+const guide = new Guide();
+const refreshOptions = setupOptions({
+  aim,
+  sound,
+  fullscreen,
+  onPreview() {
+    sound.preview();
+    setTimeout(() => screen !== 'playing' && sound.suspend(), 450);
+  },
 });
 $('start').addEventListener('click', shootStart);
+$('option').addEventListener('click', () => !title.shot && openOptions());
+$('opt-close').addEventListener('click', () => show(optionsFrom));
+$('guide-start').addEventListener('click', start);
+$('guide-back').addEventListener('click', showTitle);
+$('pause-options').addEventListener('click', openOptions);
 $('resume').addEventListener('click', resume);
 $('pause-quit').addEventListener('click', showTitle);
 $('result-again').addEventListener('click', start);
@@ -333,26 +393,25 @@ $('result-quit').addEventListener('click', showTitle);
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (screen === 'title') titleFrame(dt);
+  if (onTitle()) titleFrame(dt);
   else gameFrame(dt);
   requestAnimationFrame(frame);
 }
 
 function titleFrame(dt) {
-  if (title.update(dt)) {
-    start();
-    curtain = 1;
-    if (!document.hasFocus()) pause(); // 연출 도중 다른 창으로 옮겨 갔으면 멈춘 채로 기다린다
-  } else title.draw(ctx, view, dpr, $('start').matches(':hover, :focus-visible'));
+  const hover = screen === 'title' && ['start', 'option'].find((id) => $(id).matches(':hover, :focus-visible'));
+  if (title.update(dt)) showGuide();
+  else title.draw(ctx, view, dpr, hover);
 }
 
 function gameFrame(dt) {
-  if (screen === 'playing') {
+  if (screen === 'playing' || screen === 'guide') {
     debt += dt;
     while (debt >= TICK) {
       step(game, TICK);
       debt -= TICK;
     }
+    if (screen === 'guide') game.time = 0; // 설명을 읽는 동안에는 시간이 가지 않는다
   }
   const events = game.events.splice(0);
   for (const event of events) {
@@ -360,7 +419,7 @@ function gameFrame(dt) {
     director.event(event, game, camera.position);
     announce(event);
   }
-  if (screen !== 'pause' && screen !== 'result') {
+  if (!['pause', 'options', 'result'].includes(screen)) {
     clock += dt;
     camera.update(dt);
     director.update(dt, game, camera.position);
@@ -377,7 +436,7 @@ function gameFrame(dt) {
     }
   }
   updateHud();
-  render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? pointer : null });
+  render(ctx, { view, dpr, game, camera: camera.position, director, time: clock, pointer: screen === 'playing' ? aim : null });
   if (curtain > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgb(0 0 0 / ${curtain})`;
@@ -386,9 +445,13 @@ function gameFrame(dt) {
   }
 }
 
+// 캔버스에 쓰는 글자는 미리 받아 두지 않으면 첫 화면에서 다른 글꼴로 나온다. 받지 못해도 기본 글꼴로 할 수 있다
+const loadFonts = () => Promise.allSettled([...document.fonts].map((font) => font.load()));
+
 showRecord();
 try {
-  await loadImages();
+  await Promise.all([loadImages(), loadFonts()]);
+  guide.preload(); // 기다리지 않는다. 다 받기 전에 설명을 열면 그 자리에서 받는다
 } catch (error) {
   $('start').textContent = '그림을 불러오지 못했습니다. 새로고침해 주세요';
   throw error;
@@ -397,7 +460,7 @@ setupLight();
 $('start').textContent = ''; // 글자는 그림에 들어 있다
 $('start').setAttribute('aria-label', 'START');
 $('start').disabled = false;
-title.place($('start'));
+$('option').disabled = false;
 resize();
 showTitle();
 last = performance.now();
@@ -411,6 +474,7 @@ if (debug) {
     get screen() { return screen; },
     director,
     title,
+    aim,
     // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
     locate(id, part = 'body') {
       const a = game.actors.find((b) => b.id === id);

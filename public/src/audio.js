@@ -1,14 +1,13 @@
 // 파일 없이 즉석에서 만들어 내는 더미 효과음. 실제 음원이 나오면 같은 이름의 함수 안쪽만 바꾸면 된다.
-const MUTE_KEY = 'nightshift.muted';
+import { load, loadNumber, save } from './storage.js';
+
+const LOUDEST = 0.8;
 
 export class Sound {
   constructor() {
     this.ctx = null;
-    try {
-      this.muted = localStorage.getItem(MUTE_KEY) === '1';
-    } catch {
-      this.muted = false;
-    }
+    this.muted = load('muted') === '1';
+    this.volume = loadNumber('volume', 0, 1, 0.7);
   }
 
   // 브라우저는 클릭 뒤에만 소리를 허용하므로 시작 버튼에서 부른다.
@@ -17,7 +16,7 @@ export class Sound {
       const ctx = new AudioContext();
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.55;
+      this.applyVolume();
       this.master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
       this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
@@ -35,15 +34,28 @@ export class Sound {
     this.ctx?.suspend();
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.55;
-    try {
-      localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
-    } catch {
-      // 저장이 막힌 브라우저에서는 이번 실행 동안만 유지된다
-    }
-    return this.muted;
+  applyVolume() {
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * LOUDEST;
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    save('muted', muted ? 1 : 0);
+    this.applyVolume();
+  }
+
+  setVolume(volume) {
+    this.volume = volume;
+    save('volume', volume);
+    this.applyVolume();
+  }
+
+  // 옵션에서 음량을 바꿀 때 한 발 들려준다. 배경에 깔리는 소리는 빼고
+  preview() {
+    this.start();
+    this.droneGain.gain.cancelScheduledValues(0);
+    this.droneGain.gain.value = 0;
+    this.shot();
   }
 
   // 낮게 깔리는 불협화음. 위기일수록 커지고 높아진다.
@@ -107,8 +119,10 @@ export class Sound {
   }
 
   shot() {
-    this.noise('lowpass', 7000, 300, 0.2, 0.8);
-    this.tone('square', 190, 40, 0.12, 0.35);
+    this.noise('lowpass', 8000, 260, 0.26, 1.1);
+    this.noise('highpass', 4200, 2400, 0.05, 0.35);
+    this.tone('square', 200, 36, 0.14, 0.45);
+    this.tone('sine', 130, 34, 0.22, 0.6);
   }
 
   // 타이틀의 START 버튼을 쏘는 큰 총성. 플라스틱이 깨지고, 메아리가 돌고, 사무실 차단기가 내려간다

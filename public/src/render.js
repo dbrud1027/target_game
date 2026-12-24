@@ -6,7 +6,6 @@ import { layer } from './images.js';
 import * as light from './light.js';
 import * as skin from './skin.js';
 
-const MARK_COLOR = { miss: '#cfd6e0', shutter: '#cfd6e0', head: '#ffe14d', human: '#ff4d3d' };
 const STORY = FLOOR.h * DOT;
 const PAD = 2; // 소수점 아래 위치만큼 밀어 옮길 때 가장자리가 비지 않게 하는 여유
 let sky;
@@ -24,6 +23,11 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   const wide = Math.ceil(view.w * DOT);
   sky = fit(sky, wide, VIEW.h * DOT);
   dots = fit(dots, wide + PAD * 2, VIEW.h * DOT + PAD * 2);
+
+  // 조준점 자리. 화면이 흔들리고 커져도 조준점과 그것이 가리키는 곳은 어긋나지 않는다
+  const aim = pointer
+    ? { x: Math.round(pointer.x * dpr) / unit, y: Math.round((pointer.y - view.top) * dpr) / unit }
+    : { x: view.w / 2, y: VIEW.h / 2 };
 
   // 건물 왼쪽 끝과 1층 바닥이 화면에 놓이는 자리. 정수 도트까지는 그림에, 나머지는 화면에 옮길 때 더해 부드럽게 움직인다
   const buildingX = (view.w - FLOOR.w) / 2 + director.offset.x;
@@ -45,6 +49,12 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   ctx.rect(0, 0, view.w, VIEW.h);
   ctx.clip();
   ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  if (pointer && director.punch > 0.001) {
+    ctx.translate(aim.x, aim.y);
+    ctx.scale(1 + director.punch, 1 + director.punch);
+    ctx.translate(-aim.x, -aim.y);
+  }
   const paste = ({ canvas }, dx, dy) => ctx.drawImage(canvas, dx / DOT, dy / DOT, canvas.width / DOT, canvas.height / DOT);
   paste(sky, 0, 0);
   paste(dots, buildingX * DOT - x0 - PAD, baseY * DOT - y0 - PAD);
@@ -68,27 +78,16 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
     const ruined = a.type === 'monster' ? game.floors.find((f) => f.culprit === a.id) : null;
     at(a.x, footY(a) - (a.bob ?? 0), () => skin.badge(ctx, a, ruined ? ruined.index + 1 : null));
   }
-  for (const m of director.marks) {
-    ctx.globalAlpha = 1 - m.age / 0.4;
-    ctx.strokeStyle = MARK_COLOR[m.kind] ?? '#ff9a4d';
-    ctx.lineWidth = m.kind === 'head' ? 2 : 1;
-    ctx.beginPath();
-    ctx.arc(buildingX + m.x, baseY - m.y, 2 + m.age * (m.kind === 'head' ? 60 : 30), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
+  ctx.restore();
 
   // 여기부터는 조준경 쪽이라 화면 흔들림을 타지 않는다
-  const aim = pointer
-    ? { x: pointer.x / view.scale, y: (pointer.y - view.top) / view.scale }
-    : { x: view.w / 2, y: VIEW.h / 2 };
   skin.scope(ctx, view.w, aim.x, aim.y, director.danger, director.beat);
   for (const s of director.splats) skin.splat(ctx, s, view.w);
   skin.cue(ctx, view.w, 'up', director.cue.up);
   skin.cue(ctx, view.w, 'down', director.cue.down);
   if (pointer) {
     ctx.translate(aim.x, aim.y);
-    skin.crosshair(ctx, director.recoil);
+    skin.crosshair(ctx, director.recoil, director.marker);
     ctx.translate(-aim.x, -aim.y);
   }
   if (director.scare?.reason === 'wiped') skin.jumpscare(ctx, view.w, director.scare);
@@ -121,6 +120,9 @@ function drawWorld(d, x0, y0, wide, { game, camera, director, time }) {
     d.beginPath();
     d.rect(x0, y, FLOOR.w * DOT, STORY);
     d.clip();
+    for (const h of director.holes) {
+      if (Math.floor(h.y / FLOOR.h) === floor.index) skin.hole(d, h, x0 + Math.round(h.x * DOT), y0 - Math.round(h.y * DOT) - Math.round(drop * DOT), value);
+    }
     const bodies = game.corpses.filter((c) => c.floor === floor.index);
     for (const c of bodies) skin.stain(d, c, x0, y);
     const here = actors.filter((a) => {
@@ -148,6 +150,7 @@ function drawWorld(d, x0, y0, wide, { game, camera, director, time }) {
   for (const { floor, drop } of visible) {
     if (floor.cover > 0) skin.shutter(d, x0, floorTop(floor.index, drop), floor.cover);
   }
+  for (const m of director.marks) skin.impact(d, m, director.impactFrame(m), x0 + Math.round(m.x * DOT), y0 - Math.round(m.y * DOT));
   for (const b of director.bits) {
     d.fillStyle = b.color;
     d.fillRect(Math.round(x0 + b.x * DOT), Math.round(y0 - b.y * DOT), b.size, b.size);

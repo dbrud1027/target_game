@@ -336,17 +336,74 @@ def logo(name):
     return save(name, a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1])
 
 
+# 버튼: 원본, 줄 수, 몇째 줄, 크기 비율
+KEYS = {'start': ('start_buttons', 3, 1, 1), 'option': ('ui_keys', 4, 0, 0.74), 'key': ('ui_keys', 4, 1, 1), 'left': ('ui_keys', 4, 2, 0.6), 'right': ('ui_keys', 4, 3, 0.6)}
+
+
 def button(name):
-    """START 버튼. 시안 세 벌 가운데 둘째 줄의 키보드 키를 쓴다. 왼쪽은 평소, 오른쪽은 마우스를 올렸을 때"""
-    a = px.indexed(px.snap(px.load('start_buttons'), 6), [*range(GREYS), *px.HUE['office']])
-    pair = [img for img, _ in px.split(a, 3, 2)][2:4]
+    """키보드 키 모양 버튼. 위 칸은 평소, 아래 칸은 마우스를 올렸을 때. key 는 글자가 없어 어떤 말이든 올릴 수 있다"""
+    raw, rows, row, scale = KEYS[name]
+    a = tidy(px.indexed(px.snap(px.load(raw), 6), [*range(GREYS), *px.HUE['office']]))
+    pair = [img for img, _ in px.split(a, rows, 2)][row * 2 : row * 2 + 2]
+    if scale != 1:
+        pair = [px.resize(p, round(p.shape[1] * scale), round(p.shape[0] * scale)) for p in pair]
     h, w = max(p.shape[0] for p in pair), max(p.shape[1] for p in pair)
-    sheet = np.full((h, w * 2), px.CLEAR)
+    sheet = np.full((h * 2, w), px.CLEAR)
     for i, p in enumerate(pair):
-        left = i * w + (w - p.shape[1]) // 2
-        sheet[h - p.shape[0] :, left : left + p.shape[1]] = p
+        left = (w - p.shape[1]) // 2
+        sheet[(i + 1) * h - p.shape[0] : (i + 1) * h, left : left + p.shape[1]] = p
     save(name, sheet)
-    return {name: {'w': w, 'h': h, 'x': w // 2, 'cols': 2, 'frames': {'idle': 0, 'lit': 1}}}
+    return {name: {'w': w, 'h': h, 'x': w // 2, 'cols': 1, 'frames': {'idle': 0, 'lit': 1}}}
+
+
+def centred(name, cells, size, names, cols):
+    """그림마다 한가운데가 칸의 가운데에 오게 모은다"""
+    rows = -(-len(cells) // cols)
+    sheet = np.full((size * rows, size * cols), px.CLEAR)
+    for k, cell in enumerate(cells):
+        ys, xs = np.nonzero(cell != px.CLEAR)
+        cell = cell[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        y, x = (k // cols) * size + (size - cell.shape[0]) // 2, (k % cols) * size + (size - cell.shape[1]) // 2
+        sheet[y : y + cell.shape[0], x : x + cell.shape[1]] = cell
+    save(name, sheet)
+    return {name: {'w': size, 'h': size, 'x': size // 2, 'cols': cols, 'frames': {n: k for k, n in enumerate(names)}}}
+
+
+def quarters(a, rows, cols):
+    h, w = a.shape[0] // rows, a.shape[1] // cols
+    return [a[r * h : (r + 1) * h, c * w : (c + 1) * w] for r in range(rows) for c in range(cols)]
+
+
+RED, GOLD = px.HUE['executive'][2], px.HUE['pantry'][2]
+
+
+def reticle(name):
+    """조준점: 평소, 쏠 때, 맞았을 때, 급소에 맞았을 때. cursor.png 는 메뉴에서 쓰는 마우스 커서"""
+    a = px.indexed(px.snap(px.load(name), 9.8), [0, GREYS - 1, RED, GOLD])
+    cells = quarters(a, 2, 2)
+    layout = centred(name, cells, 64, ['rest', 'fire', 'hit', 'crit'], 4)
+    Image.open(OUT / f'{name}.png').crop((6, 6, 58, 58)).save(OUT / 'cursor.png', optimize=True)
+    return layout
+
+
+def impact(name):
+    """총알이 맞은 자리에서 터지는 고리와 벽에 남는 구멍. 흰색으로 두고 게임에서 상황에 맞는 색을 입힌다"""
+    a = px.indexed(px.snap(px.load(name), 8), range(GREYS))
+    cells = quarters(a, 3, 4)
+    cells[:8] = [px.resize(c, c.shape[1] * 27 // 20, c.shape[0] * 27 // 20) for c in cells[:8]]  # 고리는 과장되게 키운다
+    names = [f'{kind}{k}' for kind in ('hit', 'crit', 'hole') for k in (1, 2, 3, 4)]
+    return centred(name, cells, 136, names, 4)
+
+
+def mouse(name):
+    a = px.indexed(px.snap(px.load(name), 10.4), [4, 7, 9, 12, 13, GOLD, GOLD + 1])
+    cells = np.stack([c for c in quarters(a, 1, 4)])
+    used = (cells != px.CLEAR).any(0)
+    ys, xs = np.flatnonzero(used.any(1)), np.flatnonzero(used.any(0))
+    cells = cells[:, ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1]  # 네 칸을 똑같이 잘라 마우스가 제자리에 있게 한다
+    save(name, np.hstack(list(cells)))
+    _, h, w = cells.shape
+    return {name: {'w': w, 'h': h, 'x': w // 2, 'cols': 4, 'frames': {'rest': 0, 'click': 1, 'up': 2, 'down': 3}}}
 
 
 def bullet(name):
@@ -373,7 +430,7 @@ def bullet(name):
 
 
 def job(name):
-    if name in (special := {'title': title, 'logo': logo, 'start': button, 'fx_bullet': bullet}):
+    if name in (special := {'title': title, 'logo': logo, 'fx_bullet': bullet, 'reticle': reticle, 'fx_hit': impact, 'mouse': mouse, **dict.fromkeys(KEYS, button)}):
         return special[name](name)
     if name == 'staff':
         return staff()
@@ -407,7 +464,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'start', 'fx_bullet']
+    names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter', 'title', 'logo', 'fx_bullet', 'reticle', 'fx_hit', 'mouse', *KEYS]
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
         for part in pool.imap_unordered(job, names):

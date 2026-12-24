@@ -14,6 +14,12 @@ const LANDING = 0.42; // 새 층이 바닥에 닿는 시점(증축 시간 대비
 const CALM_LIGHT = 0.94; // 아무 일 없는 층의 전등 밝기
 const SHADOW = ['#050609', '#12151c', '#1a1e27']; // 괴물은 그림자라 피 대신 검은 조각이 튄다
 const SPARK = '#b5b9be';
+const DUST = '#8d909c';
+const SHOT_TRAUMA = 0.32; // 한 발 쏠 때마다 더해지는 흔들림과, 연사해도 넘지 않는 한계
+const SHOT_TRAUMA_MAX = 0.62;
+const KICK = { x: 5, y: 11 }; // 쏘는 순간 화면이 튕기는 거리. 다음 발을 쏠 무렵이면 제자리로 돌아온다
+const IMPACT_TIME = { hit: 0.3, crit: 0.4 };
+const HOLE_TIME = 9;
 const MOVING = new Set(['hunt', 'wander', 'toStairs', 'climb']);
 
 export class Director {
@@ -26,6 +32,9 @@ export class Director {
     this.time = 0;
     this.trauma = 0; // 흔들림 세기 0~1
     this.recoil = 0;
+    this.kick = { x: 0, power: 0 };
+    this.punch = 0; // 쏘는 순간 조준점을 중심으로 화면이 커지는 정도. 조준점이 가리키는 곳은 그대로다
+    this.marker = null; // 맞혔다는 표시 { crit, age }
     this.offset = { x: 0, y: 0 }; // 지금 화면이 밀린 정도. 명중 판정도 같은 값을 쓴다
     this.danger = 0; // 위기감 0~1. 심장 박동과 붉은 테두리의 세기
     this.beat = 0;
@@ -37,7 +46,8 @@ export class Director {
     this.nextLightning = rand(4, 9);
     this.cue = { up: 0, down: 0 }; // 화면 밖 위아래에서 난 소리
     this.bits = [];
-    this.marks = [];
+    this.marks = []; // 총알이 맞은 자리에서 터지는 고리 { x, y, kind, tint, age }
+    this.holes = []; // 벽에 남은 총알구멍 { x, y, shape, age }
     this.effects = []; // 그림자 효과 { kind, x, y, side, fps, age }. age 가 음수면 아직 기다리는 중
     this.splats = []; // 조준경에 튄 피
     this.scare = null; // 리타이어 순간의 연출 { reason, kind, age }
@@ -50,15 +60,7 @@ export class Director {
     const near = clamp(1.2 - distance * 0.35, 0.15, 1);
     switch (e.type) {
       case 'shot':
-        this.recoil = 1;
-        this.shake(0.12);
-        this.sound.shot();
-        this.marks.push({ x: e.x, y: e.y, age: 0, kind: e.part === 'head' ? 'head' : e.kind });
-        if (e.kind === 'hurt') {
-          this.shards(e.x, e.y, e.part === 'head' ? 12 : 7, 130);
-          this.burst(e.x, e.y, SPARK, e.part === 'head' ? 6 : 2, 150);
-        }
-        if (e.kind === 'hurt' || e.kind === 'monster') this.sound.hit(e.part === 'head');
+        this.fire(e);
         break;
       case 'death':
         this.death(e, near, distance);
@@ -106,6 +108,29 @@ export class Director {
         this.shake(1);
         this.sound.over(e.reason);
         break;
+    }
+  }
+
+  fire({ x, y, kind, part }) {
+    const crit = part === 'head';
+    const struck = kind === 'hurt' || kind === 'monster' || kind === 'infected';
+    this.recoil = 1;
+    this.kick = { x: rand(-1, 1), power: crit ? 1.2 : 1 };
+    this.trauma = Math.max(this.trauma, Math.min(SHOT_TRAUMA_MAX, this.trauma + SHOT_TRAUMA));
+    this.sound.shot();
+    this.marks.push({ x, y, kind: crit ? 'crit' : 'hit', tint: crit ? 'head' : kind, age: 0 });
+    if (struck) {
+      this.marker = { crit, age: 0 };
+      this.sound.hit(crit);
+    }
+    if (kind === 'hurt') {
+      this.shards(x, y, crit ? 20 : 11, 170);
+      this.burst(x, y, SPARK, crit ? 12 : 5, 210);
+    }
+    if (kind === 'shutter') this.burst(x, y, SPARK, 9, 200);
+    if (kind === 'miss' && x > 0 && x < FLOOR.w && y > 0) {
+      this.holes.push({ x, y, shape: `hole${Math.ceil(rand(0, 4))}`, age: 0 });
+      this.burst(x, y, DUST, 8, 150);
     }
   }
 
@@ -179,7 +204,10 @@ export class Director {
 
     for (const side of ['up', 'down']) this.cue[side] = Math.max(0, this.cue[side] - dt * 0.9);
     for (const m of this.marks) m.age += dt;
-    this.marks = this.marks.filter((m) => m.age < 0.4);
+    this.marks = this.marks.filter((m) => m.age < IMPACT_TIME[m.kind]);
+    for (const h of this.holes) h.age += dt;
+    this.holes = this.holes.filter((h) => h.age < HOLE_TIME).slice(-40);
+    if (this.marker && (this.marker.age += dt) > 0.24) this.marker = null;
     for (const s of this.splats) s.age += dt;
     this.splats = this.splats.filter((s) => s.age < 1.6).slice(-4);
     for (const b of this.bits) {
@@ -274,14 +302,22 @@ export class Director {
       this.shake(1);
       this.sound.boom(1);
       const y = (game.floors.length - 1) * FLOOR.h + 6;
-      for (let x = 0; x < FLOOR.w; x += 10) this.burst(x, y, '#8d909c', 2, 160);
+      for (let x = 0; x < FLOOR.w; x += 10) this.burst(x, y, DUST, 2, 160);
     }
-    this.recoil = Math.max(0, this.recoil - dt * 9);
+    this.recoil = Math.max(0, this.recoil - dt * 8);
+    this.kick.power = Math.max(0, this.kick.power - dt * 7);
+    this.punch = this.recoil * this.recoil * 0.045;
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
     const power = this.trauma * this.trauma;
     const t = this.time;
-    this.offset.x = power * 9 * (Math.sin(t * 61) * 0.6 + Math.sin(t * 97 + 1) * 0.4);
-    this.offset.y = power * 8 * (Math.sin(t * 73 + 2) * 0.6 + Math.sin(t * 113) * 0.4) + this.recoil * 2.2;
+    const kick = this.kick.power * this.kick.power;
+    this.offset.x = power * 9 * (Math.sin(t * 61) * 0.6 + Math.sin(t * 97 + 1) * 0.4) + kick * KICK.x * this.kick.x;
+    this.offset.y = power * 8 * (Math.sin(t * 73 + 2) * 0.6 + Math.sin(t * 113) * 0.4) + kick * KICK.y;
+  }
+
+  // 맞은 자리의 고리가 지금 몇 번째 그림인지(1~4)
+  impactFrame(m) {
+    return Math.min(4, 1 + Math.floor((m.age / IMPACT_TIME[m.kind]) * 4.6));
   }
 
   buildProgress(game) {

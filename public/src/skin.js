@@ -3,10 +3,10 @@
 import { DOT, FLOOR, ROOMS, VIEW } from './config.js';
 import { footY, pose } from './geometry.js';
 import { HITS } from './hitmasks.js';
-import { images, sprite } from './images.js';
+import { images, layer, sprite } from './images.js';
 import { SHEETS } from './sheets.js';
 
-const FONT = '"Malgun Gothic", sans-serif';
+const FONTS = { 8: 'Galmuri11', 10: 'Galmuri14', 16: 'Galmuri11' }; // 글자의 도트가 화면의 도트와 맞는 크기만 쓴다
 const W = FLOOR.w * DOT;
 const H = FLOOR.h * DOT;
 const GROUND = (FLOOR.h - FLOOR.base) * DOT; // 층 그림 안의 바닥선
@@ -17,7 +17,7 @@ const rect = (ctx, color, x, y, w, h) => {
   ctx.fillRect(x, y, w, h);
 };
 const text = (ctx, value, x, y, size, color, align = 'left') => {
-  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.font = `${size === 10 ? 400 : 700} ${size}px ${FONTS[size]}, "Malgun Gothic", sans-serif`;
   ctx.textAlign = align;
   ctx.fillStyle = color;
   ctx.fillText(value, x, y);
@@ -101,24 +101,52 @@ export function effect(ctx, e, x, y) {
   if (frame >= 0 && frame < 4) sprite(ctx, 'fx_shadow', `${e.kind}${frame + 1}`, x, y, { side: e.side });
 }
 
+// 총알이 맞은 자리에서 터지는 고리. 무엇을 맞혔는지 색으로 알려 준다
+const TINT = { miss: '#dfe6f0', shutter: '#dfe6f0', head: '#ffe14d', human: '#ff4d3d' };
+const tinted = {};
+export function impact(ctx, { kind, tint }, frame, x, y) {
+  const color = TINT[tint] ?? '#ffb15c';
+  tinted[color] ??= colorize(images.fx_hit, color);
+  const { w, h, cols, frames } = SHEETS.fx_hit;
+  const k = frames[`${kind}${frame}`];
+  ctx.drawImage(tinted[color], (k % cols) * w, Math.floor(k / cols) * h, w, h, x - w / 2, y - h / 2, w, h);
+}
+
+function colorize(image, color) {
+  const c = layer(image.width, image.height);
+  c.drawImage(image, 0, 0);
+  c.globalCompositeOperation = 'multiply';
+  rect(c, color, 0, 0, image.width, image.height);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(image, 0, 0);
+  return c.canvas;
+}
+
+// 빗나간 총알이 벽에 남긴 구멍
+export function hole(ctx, { shape, age }, x, y, light) {
+  ctx.globalAlpha = Math.min(1, 9 - age) * (0.35 + 0.65 * light);
+  sprite(ctx, 'fx_hit', shape, x, y + SHEETS.fx_hit.h / 2);
+  ctx.globalAlpha = 1;
+}
+
 // ───────────── 글자와 표식 (화면 해상도, 논리 픽셀) ─────────────
 
 // 계단실 벽의 층 표시
 export function floorSign(ctx, floor) {
   const color = floor.devastated ? '#ff8a7a' : 'rgb(226 229 236 / .85)';
-  text(ctx, `${floor.index + 1}F`, 25, 26, 13, color, 'center');
+  text(ctx, `${floor.index + 1}F`, 25, 26, 16, color, 'center');
   text(ctx, floor.devastated ? '초토화' : ROOMS[floor.room].name, 25, 37, 8, color, 'center');
 }
 
 export function repairSign(ctx, floor, remaining) {
   rect(ctx, 'rgb(8 9 13 / .85)', FLOOR.w / 2 - 66, 74, 132, 30);
-  text(ctx, `${floor.index + 1}F 복구 중 ${Math.ceil(remaining)}초`, FLOOR.w / 2, 93.5, 12, '#d8d8d5', 'center');
+  text(ctx, `${floor.index + 1}F 복구 중 ${Math.ceil(remaining)}초`, FLOOR.w / 2, 95, 16, '#d8d8d5', 'center');
 }
 
 // 발밑이 (0, 0). 체력, 붙잡힌 직원, 초토화한 괴물 표시
 export function badge(ctx, a, culpritFloor) {
   if (a.type === 'human') {
-    if (a.state === 'grabbed') text(ctx, '!', 0, -54, 15, '#ffe14d', 'center');
+    if (a.state === 'grabbed') text(ctx, '!', 0, -54, 16, '#ffe14d', 'center');
     return;
   }
   if (a.hp < a.maxHp) {
@@ -188,18 +216,13 @@ export function jumpscare(ctx, width, { age, kind }) {
   ctx.restore();
 }
 
-// recoil: 방금 쐈으면 1, 잠시 뒤 0. 조준점 자체는 움직이지 않는다.
-export function crosshair(ctx, recoil) {
-  const gap = 4 + recoil * 5;
-  for (const [color, w] of [['rgb(0 0 0 / .7)', 2.2], ['#f4f8ff', 1]]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      ctx.moveTo(dx * gap, dy * gap);
-      ctx.lineTo(dx * (gap + 9), dy * (gap + 9));
-    }
-    ctx.stroke();
-  }
-  rect(ctx, '#ff4d3d', -0.75, -0.75, 1.5, 1.5);
+// 조준점. recoil 은 방금 쐈으면 1, 잠시 뒤 0. 튕기며 벌어지지만 가운데는 움직이지 않는다. marker 는 맞혔다는 표시
+export function crosshair(ctx, recoil, marker) {
+  ctx.save();
+  ctx.scale(1 / DOT, 1 / DOT);
+  const half = SHEETS.reticle.h / 2;
+  const stamp = (frame, size) => sprite(ctx, 'reticle', frame, 0, Math.round(half * size), { size });
+  stamp(recoil > 0.3 ? 'fire' : 'rest', 1 + recoil * 0.3);
+  if (marker) stamp(marker.crit ? 'crit' : 'hit', 1 + Math.max(0, 0.1 - marker.age) * 6);
+  ctx.restore();
 }

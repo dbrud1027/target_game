@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { startServer } from '../../scripts/server.mjs';
 
-export async function openGame({ params = '', width = 1920, height = 1080 } = {}) {
+export async function openGame({ params = '', width = 1920, height = 1080, before } = {}) {
   const server = await startServer(0);
   const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
   const page = await browser.newPage({ viewport: { width, height } });
@@ -10,6 +10,7 @@ export async function openGame({ params = '', width = 1920, height = 1080 } = {}
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const origin = `http://127.0.0.1:${server.address().port}`;
+  await before?.(page);
   await page.goto(`${origin}/?debug=1${params}${params.includes('seed=') ? '' : '&seed=11'}`);
   await page.waitForFunction(() => globalThis.__game);
   return {
@@ -21,6 +22,7 @@ export async function openGame({ params = '', width = 1920, height = 1080 } = {}
     state: (fn) => page.evaluate(fn),
     async start() {
       await page.click('#start');
+      await page.click('#guide-start'); // START 를 쏘면 나오는 게임 방법에서 바로 시작한다
       await page.waitForFunction(() => __game.screen === 'playing');
       // 상황을 직접 만들 수 있게 새 감염을 멈춘다
       await page.evaluate(() => (__game.state.nextInfection = Infinity));

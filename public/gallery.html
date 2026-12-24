@@ -57,6 +57,9 @@
     ]) card('staff', 134, 90, 2, name, (c, t) => { sprite(c, 'staff', `man_${at(frames, fps, t)}`, 34, 88); sprite(c, 'staff', `woman_${at(frames, fps, t)}`, 101, 88); });
     for (const [sheet, name, fps, frames] of [
       ['fx_blood', '피가 터지는 순간', 8, ['burst1', 'burst2', 'burst3', 'burst4', 'burst4']], ['fx_blood', '벽 자국', 1, ['wall1', 'wall2', 'wall3', 'wall4']], ['fx_blood', '바닥 자국', 1, ['pool1', 'pool2', 'pool3', 'pool4']],
+      ['fx_hit', '명중', 12, ['hit1', 'hit2', 'hit3', 'hit4', 'hit4']], ['fx_hit', '머리 명중', 12, ['crit1', 'crit2', 'crit3', 'crit4', 'crit4']], ['fx_hit', '벽 총알구멍', 1, ['hole1', 'hole2', 'hole3', 'hole4']],
+      ['reticle', '조준점', 2, ['rest', 'fire', 'hit', 'crit']], ['mouse', '마우스 안내', 1, ['rest', 'click', 'up', 'down']],
+      ['start', 'START', 1, ['idle', 'lit']], ['option', 'OPTION', 1, ['idle', 'lit']], ['key', '버튼', 1, ['idle', 'lit']], ['left', '이전', 1, ['idle', 'lit']], ['right', '다음', 1, ['idle', 'lit']],
       ['fx_shadow', '괴물 퇴치', 6, ['death1', 'death2', 'death3', 'death4']], ['fx_shadow', '폭주', 6, ['blast1', 'blast2', 'blast3', 'blast4']],
     ]) card('effects', SHEETS[sheet].w, SHEETS[sheet].h, 1.5, name, (c, t) => sprite(c, sheet, at(frames, fps, t), SHEETS[sheet].x, SHEETS[sheet].h));
     // 방이 임시 보관함보다 많아 매 장면 다시 그리지 않도록 천천히 갱신한다

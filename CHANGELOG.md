@@ -2,6 +2,53 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 21:52 · 게임 방법 화면(직원의 변이, 층 이동, 발사를 GIF 와 함께 한 장씩), 타이틀 OPTION 창(마우스 감도, 음량, 소리, 전체화면), 조준점 그림, 더 큰 발사 흔들림과 타격 고리, 한글 픽셀 폰트 적용
+
+- 기획자 요청. 마우스 감도를 위해 게임 중에는 마우스를 화면에 붙잡아 두고, 글꼴은 공개 저장소에 넣을 수 있는 갈무리(OFL)를 씀. 게임 규칙과 난이도는 그대로(재현성 14판 모두 기준값과 같음)
+- 파일
+  - 수정: `.gitattributes`
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 추가: `art/gif.py`
+  - 추가: `art/guide.mjs`
+  - 수정: `art/prompts.mjs`
+  - 추가: `public/fonts/Galmuri11-Bold.woff2`
+  - 추가: `public/fonts/Galmuri11.woff2`
+  - 추가: `public/fonts/Galmuri14.woff2`
+  - 추가: `public/fonts/Galmuri9.woff2`
+  - 추가: `public/fonts/LICENSE.txt`
+  - 수정: `public/gallery.html`
+  - 추가: `public/guide/floors.gif`
+  - 추가: `public/guide/shoot.gif`
+  - 추가: `public/guide/transform.gif`
+  - 수정: `public/index.html`
+  - 추가: `public/sprites/cursor.png`
+  - 추가: `public/sprites/fx_hit.png`
+  - 추가: `public/sprites/key.png`
+  - 추가: `public/sprites/left.png`
+  - 추가: `public/sprites/mouse.png`
+  - 추가: `public/sprites/option.png`
+  - 추가: `public/sprites/reticle.png`
+  - 추가: `public/sprites/right.png`
+  - 수정: `public/sprites/start.png`
+  - 추가: `public/src/aim.js`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/director.js`
+  - 추가: `public/src/guide.js`
+  - 수정: `public/src/main.js`
+  - 추가: `public/src/options.js`
+  - 수정: `public/src/render.js`
+  - 수정: `public/src/sheets.js`
+  - 수정: `public/src/skin.js`
+  - 추가: `public/src/storage.js`
+  - 수정: `public/src/title.js`
+  - 수정: `public/style.css`
+  - 수정: `scripts/server.mjs`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/helpers.mjs`
+  - 추가: `tests/e2e/menu.test.mjs`
+  - 수정: `tests/e2e/shooting.test.mjs`
+
 ## 2026-12-24 21:33 · OVERTIME 타이틀 화면을 게임에 적용(일러스트 1, 로고 1, 버튼 2). START 를 누르면 총성과 함께 누른 자리에 총알 자국이 남고, 불이 나가 괴물의 눈만 남았다가 게임으로 넘어감
 
 - 기획자가 시안을 골라 확정. 쓰지 않는 시안과 비교 화면은 지움. 게임 규칙과 난이도는 그대로

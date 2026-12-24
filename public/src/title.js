@@ -28,9 +28,20 @@ export class Title {
   }
 
   // 투명한 진짜 버튼을 그림 위에 겹친다. 클릭과 키보드 조작은 그 버튼이 받는다
-  place(button) {
-    const { w, h } = SHEETS.start;
-    Object.assign(button.style, { top: `${(BUTTON_Y / H) * 100}%`, width: `calc(var(--u) * ${w / DOT})`, height: `calc(var(--u) * ${h / DOT})` });
+  place(view, buttons) {
+    const wide = Math.ceil(view.w * DOT);
+    const dots = (n) => `calc(var(--u) * ${n / DOT})`;
+    for (const [name, element] of Object.entries(buttons)) {
+      const { x, y, w, h } = this.spot(name, wide);
+      Object.assign(element.style, { left: dots(x), top: dots(y), width: dots(w), height: dots(h) });
+    }
+  }
+
+  // 버튼의 자리(도트). START 는 통로 한가운데, OPTION 은 오른쪽 아래 구석
+  spot(name, wide) {
+    const { w, h } = SHEETS[name];
+    if (name === 'option') return { x: wide - w - 12, y: H - h - 10, w, h };
+    return { x: Math.round((wide - W) / 2) + Math.round((W - w) / 2), y: BUTTON_Y, w, h };
   }
 
   // (x, y) 는 버튼 왼쪽 위에서 잰 도트. 그 자리에 총알 자국을 남긴다
@@ -119,7 +130,9 @@ export class Title {
     d.globalAlpha = dark === 1 ? 0 : dark > 0.6 ? 0.35 : 1;
     d.drawImage(images.logo, x0 + Math.round((W - SHEETS.logo.w) / 2), LOGO_Y);
     d.globalAlpha = dark === 1 ? 0.25 : dark > 0.6 && shot ? 0.6 : 1;
-    this.button(d, x0 + Math.round((W - SHEETS.start.w) / 2), hover);
+    this.button(d, this.spot('start', wide).x, hover === 'start');
+    const option = this.spot('option', wide);
+    if (!shot || age < SCREENS_OUT) sprite(d, 'option', hover === 'option' && !shot ? 'lit' : 'idle', option.x + SHEETS.option.x, option.y + option.h);
     d.globalAlpha = 1;
     d.restore();
     if (shot && age < 0.05) {

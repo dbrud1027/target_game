@@ -68,6 +68,42 @@ test('화면이 심하게 흔들리는 중에도 보이는 곳에 맞는다', as
   assert.ok(result.parts.every((damage) => damage === 3), `모두 머리에 맞았다: ${result.parts}`);
 });
 
+test('한 발마다 화면이 튕기고 맞은 자리에 고리가 터지며, 빗나가면 벽에 구멍이 남는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  await game.start();
+  const { page } = game;
+  await page.mouse.move(1500, 420);
+  await page.waitForTimeout(100);
+  const seen = await page.evaluate(async () => {
+    const { director, view } = __game;
+    const stage = document.getElementById('stage').getContext('2d');
+    // 고리의 색은 흰색에 가까우므로 조준점 둘레의 밝은 화소 수로 잰다
+    const bright = () => {
+      const { data } = stage.getImageData(1350, 270, 300, 300);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] > 200 && data[i + 2] > 200) n++;
+      return n;
+    };
+    const next = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const before = bright();
+    let farthest = 0;
+    let most = 0;
+    document.getElementById('stage').dispatchEvent(new MouseEvent('mousedown', { clientX: 1500, clientY: 420, button: 0, bubbles: true }));
+    for (let i = 0; i < 8; i++) {
+      await next();
+      farthest = Math.max(farthest, Math.hypot(director.offset.x, director.offset.y) * view.scale);
+      most = Math.max(most, bright() - before);
+    }
+    return { farthest, most, holes: director.holes.length };
+  });
+  assert.ok(seen.farthest > 15, `화면이 ${seen.farthest.toFixed(0)}px 튕겼다`);
+  assert.ok(seen.most > 3000, `고리가 화소 ${seen.most}개만큼 보인다`);
+  assert.equal(seen.holes, 1);
+  await page.waitForTimeout(900);
+  assert.deepEqual(await game.state(() => [__game.director.marks.length, __game.director.punch]), [0, 0], '금방 가라앉는다');
+});
+
 test('연사: 빠르게 클릭한 만큼 전부 발사되고, 우클릭은 발사되지 않는다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);
@@ -86,6 +122,7 @@ test('시작 버튼 더블클릭이나 화면 밖 검은 띠 클릭은 발사되
   const game = await openGame({ params: '&windowed=1', width: 1280, height: 1024 });
   t.after(game.close);
   await game.page.dblclick('#start');
+  await game.page.dblclick('#guide-start');
   await game.page.waitForFunction(() => __game.screen === 'playing');
   assert.deepEqual(await game.state(() => [__game.screen, __game.state.shots]), ['playing', 0]);
   await game.page.waitForTimeout(400);

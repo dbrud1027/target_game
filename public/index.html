@@ -29,15 +29,54 @@
     <section data-screen="title">
       <h1>OVERTIME</h1>
       <button type="button" id="start" disabled>불러오는 중</button>
-      <ul class="keys">
-        <li><b>휠</b> 층 이동</li><li><b>좌클릭</b> 발사 (머리가 급소)</li><li><b>ESC</b> 일시정지</li><li><b>F</b> 전체화면</li><li><b>M</b> 소리</li>
-      </ul>
+      <button type="button" id="option" aria-label="OPTION" disabled></button>
       <p class="record" id="title-best"></p>
+    </section>
+    <section data-screen="guide" hidden aria-label="게임 방법">
+      <div class="page">
+        <img id="guide-image" alt="">
+        <div>
+          <p id="guide-count" aria-live="polite"></p>
+          <h2 id="guide-title"></h2>
+          <ul id="guide-lines"></ul>
+        </div>
+      </div>
+      <nav>
+        <button type="button" class="arrow" id="guide-prev" aria-label="이전 설명"></button>
+        <div id="guide-dots"></div>
+        <button type="button" class="arrow" id="guide-next" aria-label="다음 설명"></button>
+      </nav>
+      <div class="buttons">
+        <button type="button" class="key" id="guide-back">처음으로</button>
+        <button type="button" class="key" id="guide-start">근무 시작</button>
+      </div>
+    </section>
+    <section data-screen="options" hidden>
+      <h2>옵션</h2>
+      <div class="rows">
+        <label for="opt-sensitivity">마우스 감도</label>
+        <input type="range" id="opt-sensitivity" min="0.2" max="3" step="0.05">
+        <output id="opt-sensitivity-value" for="opt-sensitivity"></output>
+        <div id="opt-pad" aria-hidden="true"><span>이 안에서 움직이고 눌러 보세요</span><i></i></div>
+        <label for="opt-volume">음량</label>
+        <input type="range" id="opt-volume" min="0" max="100" step="5">
+        <output id="opt-volume-value" for="opt-volume"></output>
+        <span>소리</span><button type="button" id="opt-sound" aria-label="소리"></button><kbd>M</kbd>
+        <span>전체화면</span><button type="button" id="opt-fullscreen" aria-label="전체화면"></button><kbd>F</kbd>
+        <span>일시정지</span><em>게임 중에 누르면 멈춥니다</em><kbd>ESC</kbd>
+      </div>
+      <div class="buttons">
+        <button type="button" class="key" id="opt-reset">기본값으로</button>
+        <button type="button" class="key" id="opt-close">닫기</button>
+      </div>
     </section>
     <section data-screen="pause" hidden>
       <h2>일시정지</h2>
-      <button type="button" class="primary" id="resume">계속하기</button>
-      <button type="button" id="pause-quit">처음으로</button>
+      <div class="buttons">
+        <button type="button" class="key" id="resume">계속하기</button>
+        <button type="button" class="key" id="pause-options">옵션</button>
+        <button type="button" class="key" id="pause-quit">처음으로</button>
+      </div>
     </section>
     <section data-screen="result" hidden>
       <h2>리타이어</h2>
@@ -45,8 +84,10 @@
       <p id="result-reason"></p>
       <dl id="result-stats"></dl>
       <p class="record" id="result-best"></p>
-      <button type="button" class="primary" id="result-again">레벨 1부터 다시</button>
-      <button type="button" id="result-quit">처음으로</button>
+      <div class="buttons">
+        <button type="button" class="key" id="result-again">레벨 1부터 다시</button>
+        <button type="button" class="key" id="result-quit">처음으로</button>
+      </div>
     </section>
   </div>
   <script type="module" src="src/main.js"></script>

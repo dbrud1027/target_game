@@ -185,6 +185,50 @@ ${STYLE}
 Each hole with its cracks is about 46 big pixels wide. Each big pixel is exactly 12 real pixels wide.
 ${FLAT}`,
   },
+  reticle: {
+    size: '1536x1536', refs: ['raw:start_buttons'],
+    prompt: `Create a sprite sheet of a sniper RIFLE SCOPE RETICLE used as the mouse pointer of a dark pixel art horror game. Exactly 2 rows and 2 columns, each picture perfectly centred in its cell, perfectly symmetrical, with clear gaps. It must stay clearly visible both on near-black shadows and on bright glowing screens: every line is pure white, 2 big pixels thick, with a 1 big pixel black edge on both sides.
+Top left, AT REST: one crisp thin circle, about 34 big pixels across, broken by four short straight tick lines at top, bottom, left and right that cross the circle and point inwards, stopping well before the centre. The centre is EMPTY except for one tiny warm red dot, 2 x 2 big pixels.
+Top right, FIRING: the same reticle kicked open by recoil: the circle is split into four separate arcs pushed outwards, the four ticks are pushed outwards too, the centre is empty except for the red dot.
+Bottom left, HIT MARKER: no circle, only four short thick white diagonal strokes forming an open X around an empty centre, about 26 big pixels across.
+Bottom right, CRITICAL HIT MARKER: the same open X but bigger, thicker and sharper, about 36 big pixels across, warm yellow (#ffe14d) strokes with the same black edge, with a small spark at each outer tip.
+No scope tube, no background, no hands, no weapon.
+${STYLE}
+Each big pixel is exactly 16 real pixels wide.
+${FLAT}`,
+  },
+  fx_hit: {
+    size: '3264x2448', refs: ['raw:fx_bullet', 'raw:fx_shadow'],
+    prompt: `Create a sprite sheet of exaggerated, punchy BULLET IMPACT effects for a dark pixel art horror shooting game, seen flat from the front. Exactly 3 rows and 4 columns, each picture perfectly centred in its cell with clear gaps, nothing touching the cell borders. White, pale grey and near-white only (they are tinted later), crisp hard-edged flat pixels, no transparency, no glow blur.
+Row 1, NORMAL HIT, four moments from left to right: (1) a small solid white star flash with sharp uneven spikes, 40 big pixels across; (2) a thick bold white ring bursting open, 56 big pixels across, with short spikes shooting out through it and an empty centre; (3) a bigger thinner ring, 76 big pixels across, breaking into uneven pieces with long speed lines and square debris flying out; (4) only a few last ring fragments and scattered dots, 88 big pixels across.
+Row 2, CRITICAL HIT, the same four moments but much more violent: (1) a huge jagged eight-pointed star flash, 64 big pixels across; (2) two thick concentric rings with a star of long spikes bursting through them, 80 big pixels across, empty centre; (3) a big shattered double ring with long sharp speed lines in all directions, 98 big pixels across; (4) last broken arcs, long thin streaks and dots, 100 big pixels across.
+Row 3: four DIFFERENT small bullet holes left in an office wall, each only 14 big pixels across: a pure black round hole with a chipped pale grey rim and three to five very short cracks.
+${STYLE}
+Each big pixel is exactly 8 real pixels wide.
+${FLAT}`,
+  },
+  ui_keys: {
+    size: '2304x2304', refs: ['raw:start_buttons'],
+    prompt: `Create a sprite sheet of computer KEYBOARD KEYS used as menu buttons, in exactly the same design, colours, bevel and pixel size as the START key in row 2 of the first attached picture. Exactly 4 rows and 2 columns with clear gaps. Left column: the key at rest, near-black, dim pale lettering. Right column: the same key with the same shape and size, pressed slightly down, bright lettering, with the cold blue light along its bottom edge.
+Row 1: a wide key with the word OPTION in capital letters, spelled exactly O-P-T-I-O-N, large, centred and perfectly readable, about 720 x 260 real pixels.
+Row 2: a wide completely EMPTY key without any lettering, its flat face perfectly plain and one single colour, about 950 x 300 real pixels.
+Row 3: a square key, about 300 x 300 real pixels, with one bold simple arrow pointing LEFT.
+Row 4: a square key, about 300 x 300 real pixels, with one bold simple arrow pointing RIGHT.
+${TITLE_STYLE}
+Each big pixel is exactly 6 real pixels wide.
+${FLAT}`,
+  },
+  mouse: {
+    size: '2048x1024', refs: ['raw:start_buttons'],
+    prompt: `Create a sprite sheet of a simple COMPUTER MOUSE seen straight from above, used as a control hint in the tutorial of a dark pixel art game. Exactly 1 row and 4 columns, the same mouse with exactly the same shape, size and position in every cell, clear gaps. The mouse is an upright rounded oval, about 30 big pixels wide and 44 big pixels tall, in light grey tones so that it is clearly visible on a dark background, with two buttons separated by a dark line and a dark scroll wheel between them, no cable.
+Cell 1: at rest.
+Cell 2: the LEFT button is pressed and completely lit in warm yellow (#ffe14d), with three short white click lines above its upper left corner.
+Cell 3: the scroll wheel is lit in warm yellow, with one bold white arrow pointing UP directly above the mouse.
+Cell 4: the scroll wheel is lit in warm yellow, with one bold white arrow pointing DOWN directly below the mouse.
+${STYLE}
+Each big pixel is exactly 10 real pixels wide.
+${FLAT}`,
+  },
   roof: {
     size: '3264x1088', refs: ['raw:shutter', 'raw:room_office'],
     prompt: `Create the flat ROOFTOP of a tall office tower for a side-view game, seen perfectly flat from the side at night, as one wide strip.
