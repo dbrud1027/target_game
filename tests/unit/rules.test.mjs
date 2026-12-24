@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLOOR, MONSTER, ROOMS, RULES, SHUTTER, TICK, levelParams } from '../../public/src/config.js';
-import { bounds, footY, hitAt, partCenter, pose } from '../../public/src/geometry.js';
+import { bounds, footY, hitAt, partCenter, pose, seatOf } from '../../public/src/geometry.js';
 import { createGame, shoot, staffAlive, step } from '../../public/src/sim.js';
 import { SKILLS, play } from '../../scripts/bot.mjs';
 import { advance, aimAt, humansOn, keepOnly, monsters, quietGame, turn, until } from './helpers.mjs';
@@ -32,6 +32,41 @@ test('층마다 직원은 5~8명이고, 5명과 8명이 모두 실제로 나온�
     for (const f of s.floors) seen.add(humansOn(s, f.index).length);
   }
   assert.deepEqual([...seen].sort(), [5, 6, 7, 8]);
+});
+
+test('의자가 있는 방에서는 의자부터 채워 앉아서 일하고, 앉은 모습 그대로 맞는다', () => {
+  for (const { id, seats, spots } of ROOMS) assert.ok(seats.length + spots.length >= RULES.staffMax, `${id}: 직원이 겹치지 않을 만큼 자리가 있다`);
+  const frames = new Set();
+  for (let seed = 1; seed <= 6; seed++) {
+    const s = quietGame(5, seed);
+    for (const f of s.floors) {
+      const { seats } = ROOMS[f.room];
+      const staff = humansOn(s, f.index);
+      const sitting = staff.filter(seatOf);
+      assert.equal(sitting.length, Math.min(seats.length, staff.length));
+      assert.equal(new Set(staff.map((a) => a.x)).size, staff.length, '한 자리에 두 명이 앉지 않는다');
+      for (const a of sitting) {
+        for (const clock of [0, 0.1, 4, 7.5]) {
+          const b = { ...a, clock };
+          const { frame, side } = pose(b);
+          frames.add(frame.split('_')[1]);
+          assert.equal(side, seatOf(b)[1], '의자가 놓인 쪽을 본다');
+          for (const part of ['head', 'body']) {
+            const { x, y } = partCenter(b, part);
+            assert.ok(hitAt([b], x, y), `${frame} ${part}`);
+          }
+          assert.equal(hitAt([b], b.x, footY(b) + 44), null, '서 있을 때 머리가 있던 허공은 맞지 않는다');
+        }
+      }
+    }
+  }
+  assert.deepEqual([...frames].sort(), ['phone', 'rest', 'type1', 'type2']);
+  // 증상은 앉은 채로 드러나다가, 심해지면 벌떡 일어난다
+  const s = quietGame();
+  const a = humansOn(s, 0).find(seatOf);
+  const at = (t) => pose({ ...a, shake: 1, infection: { t, total: 1 } }).frame.split('_')[1];
+  assert.deepEqual([at(0.3), at(0.6), at(0.9)].map((f) => f === 'sitsick'), [true, false, false]);
+  assert.equal(seatOf({ ...a, state: 'flee' }), undefined);
 });
 
 test('직원은 일하고, 걸어 다니고, 둘이 짝지어 대화한다', () => {

@@ -97,6 +97,8 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 #guide-lines { padding: 0; list-style: none; font: var(--f11); line-height: 1.6; color: #b5b9be; word-break: keep-all; }
 #guide-lines li + li { margin-top: calc(var(--u) * 6); }
 #guide-lines b { color: #f2efe8; }
+#guide-lines em { font-style: normal; }
+#guide-lines em, #guide-lines em b { color: #ff5a47; } /* 경고 */
 [data-screen="guide"] nav { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 12); margin: calc(var(--u) * 8) 0 calc(var(--u) * 6); }
 #guide-dots { display: flex; gap: calc(var(--u) * 5); }
 #guide-dots button { width: calc(var(--u) * 6); height: calc(var(--u) * 6); padding: 0; border: 0; background: #3b4250; }

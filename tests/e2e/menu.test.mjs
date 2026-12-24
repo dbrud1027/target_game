@@ -76,6 +76,9 @@ test('게임 방법: 네 장을 버튼과 방향키로 넘기고, 장마다 같�
     pages.push(await read());
   }
   assert.ok(await page.isDisabled('#guide-next'));
+  const warning = page.locator('#guide-lines em');
+  assert.equal(await warning.textContent(), '멀쩡한 직원을 3번 쏘면 해고되니 주의하세요.');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#guide-lines em, #guide-lines em *')].map((e) => getComputedStyle(e).color)), Array(2).fill('rgb(255, 90, 71)'));
   assert.deepEqual(pages.map((p) => p.title), ['당신의 임무', '층 이동', '직원의 변이', '발사']);
   assert.ok(pages.every((p) => p.size === pages[0].size), JSON.stringify(pages));
   assert.deepEqual(await page.locator('[data-screen=guide] .buttons button').allTextContents(), ['근무 시작']);

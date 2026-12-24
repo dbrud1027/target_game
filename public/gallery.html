@@ -52,7 +52,7 @@
       card('rooms', 810, 270, 1, name, (c, t) => { c.drawImage(litRoom(i, id, 1, t).scene.canvas, 0, 0); dust(c, 0, 0, id, 1, t); });
     });
     for (const [name, fps, frames] of [
-      ['대기', 1, ['idle']], ['걷기', 6, ['walk1', 'idle', 'walk2', 'idle']], ['업무', 5, ['work1', 'work2']], ['대화', 1.6, ['talk', 'idle']],
+      ['대기', 1, ['idle']], ['걷기', 6, ['walk1', 'idle', 'walk2', 'idle']], ['업무', 5, ['work1', 'work2']], ['앉아서 업무', 5, ['type1', 'type2']], ['앉아서 쉼', 0.5, ['rest', 'phone']], ['앉은 채 증상', 1, ['sitsick']], ['대화', 1.6, ['talk', 'idle']],
       ['도망', 9, ['run1', 'run2']], ['얼어붙음', 1, ['freeze']], ['붙잡힘', 7, ['grab1', 'grab2']], ['증상', 7, ['sick', 'convulse']], ['괴물화', 10, ['transform', 'convulse', 'transform']], ['사망', 1, ['fallen']],
     ]) card('staff', 134, 90, 2, name, (c, t) => { sprite(c, 'staff', `man_${at(frames, fps, t)}`, 34, 88); sprite(c, 'staff', `woman_${at(frames, fps, t)}`, 101, 88); });
     for (const [sheet, name, fps, frames] of [

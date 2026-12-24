@@ -106,9 +106,11 @@ export function render(ctx, { view, dpr, game, camera, director, time, pointer }
   skin.cue(ctx, view.w, 'up', director.cue.up);
   skin.cue(ctx, view.w, 'down', director.cue.down);
   if (pointer) {
+    ctx.globalAlpha = game.phase === 'build' ? 0.35 : 1; // 층이 쌓이는 동안에는 쏠 수 없다
     ctx.translate(aim.x, aim.y);
     skin.crosshair(ctx, director.recoil, director.marker);
     ctx.translate(-aim.x, -aim.y);
+    ctx.globalAlpha = 1;
   }
   if (director.scare?.reason === 'wiped') skin.jumpscare(ctx, view.w, director.scare);
   ctx.restore();

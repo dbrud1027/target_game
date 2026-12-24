@@ -31,6 +31,28 @@ test('항상 레벨 1에서 시작하고, 버티면 화면이 끊기지 않고 �
   assert.deepEqual(game.errors, []);
 });
 
+test('새 층이 쌓이는 동안에는 휠과 클릭이 듣지 않고, 끝나면 다시 듣는다', async (t) => {
+  const game = await openGame({ params: '&windowed=1' });
+  t.after(game.close);
+  const { page } = game;
+  await game.start();
+  await page.mouse.move(960, 540);
+  await game.state(() => (__game.state.time = __game.state.params.duration - 0.02));
+  await page.waitForFunction(() => __game.state.phase === 'build');
+  const before = await game.state(() => __game.state.shots);
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, 100);
+    await page.mouse.click(960, 540);
+    await page.waitForTimeout(120);
+  }
+  assert.deepEqual(await game.state(() => [__game.state.phase, __game.camera.target, __game.state.shots]), ['build', 3, before]);
+  await page.waitForFunction(() => __game.state.phase === 'play');
+  await page.mouse.wheel(0, 100);
+  await page.mouse.click(960, 540);
+  assert.deepEqual(await game.state(() => [__game.camera.target, __game.state.shots]), [2, before + 1]);
+  assert.deepEqual(game.errors, []);
+});
+
 test('직원이 모두 죽으면 GAME OVER 가 되고, 도달한 레벨이 최고 기록으로 남는다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);

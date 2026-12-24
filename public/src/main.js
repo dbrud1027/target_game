@@ -1,5 +1,6 @@
 // 입력, 화면 전환, 최고 기록, 게임 루프.
 import { Aim } from './aim.js';
+import { Ambience } from './ambience.js';
 import { Sound } from './audio.js';
 import { FloorCamera, browserZoom, wheelNotches } from './camera.js';
 import { DOT, FLOOR, ROOMS, RULES, TICK, VIEW } from './config.js';
@@ -41,6 +42,7 @@ let armedAt = 0; // 이 시각 전의 클릭은 버튼을 누르던 클릭으로
 const aim = new Aim(canvas);
 const sound = new Sound();
 const director = new Director(sound);
+const ambience = new Ambience(sound);
 const title = new Title();
 
 function saveBest(level) {
@@ -72,6 +74,7 @@ function show(next) {
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== next;
   $('hud').hidden = next === 'guide' || onTitle();
   document.body.classList.toggle('playing', !overlay);
+  sound.scene(next === 'ending' ? 'playing' : next); // 옵션 창에서는 열기 전의 소리가 그대로 이어진다
 }
 
 // 타이틀 그림이 보이는 화면인가
@@ -84,6 +87,7 @@ function newGame() {
   game = createGame({ level, seed });
   camera = new FloorCamera(game.floors.length, Math.floor(game.floors.length / 2));
   director.reset();
+  ambience.reset();
   debt = 0;
   $('hud-feed').replaceChildren();
   $('banner').replaceChildren();
@@ -101,7 +105,6 @@ function showTitle() {
   title.reset();
   $('screen').classList.remove('shot');
   showRecord();
-  sound.suspend();
   show('title');
 }
 
@@ -130,7 +133,6 @@ function shootStart(e) {
   const at = e.detail ? [e.clientX - box.left, e.clientY - box.top] : [box.width / 2, box.height / 2];
   if (!title.fire(at[0] * dots, at[1] * dots)) return;
   $('screen').classList.add('shot');
-  sound.start();
   sound.bang();
 }
 
@@ -140,7 +142,6 @@ function start() {
   show('playing');
   startedAt = performance.now();
   armedAt = startedAt + 350;
-  sound.start();
   holdMouse();
   enterFullscreen();
   banner(`레벨 ${game.params.level}`, `${minutes(game.params.duration)} 동안 버티세요`);
@@ -150,7 +151,6 @@ function showResult() {
   const { reason } = game.over;
   const { level } = game.params;
   saveBest(level);
-  sound.suspend();
   $('result-level').textContent = `레벨 ${level}`;
   $('result-reason').textContent = {
     wiped: '야근하던 직원이 모두 사라졌습니다.',
@@ -297,10 +297,8 @@ function holdMouse(fresh = true) {
 }
 
 function pause() {
-  if (screen === 'ending') sound.suspend();
   if (screen !== 'playing') return;
   pausedAt = performance.now();
-  sound.suspend();
   show('pause');
 }
 
@@ -308,13 +306,26 @@ function resume() {
   show('playing');
   startedAt = performance.now();
   armedAt = startedAt + 350;
-  sound.resume();
   holdMouse();
   enterFullscreen();
 }
 
 addEventListener('resize', resize);
-addEventListener('blur', pause);
+// 다른 창으로 가 있는 동안에는 게임도 소리도 멈춘다
+addEventListener('blur', () => {
+  pause();
+  sound.suspend();
+});
+addEventListener('focus', () => sound.resume());
+document.addEventListener('visibilitychange', () => (document.hidden ? sound.suspend() : sound.resume()));
+// 브라우저는 무언가를 누른 뒤에만 소리를 허용한다. 버튼보다 먼저 받아, 처음 누른 START 의 총성부터 들리게 한다
+for (const type of ['pointerdown', 'keydown', 'click']) addEventListener(type, () => sound.start(), { capture: true });
+addEventListener('click', (e) => {
+  const button = e.target.closest?.('button');
+  if (!button || button.id === 'start') return;
+  if (button.closest('[data-screen="guide"]') && button.id !== 'guide-start') sound.page();
+  else sound.press();
+}, { capture: true });
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) pause(); // 전체화면에서 ESC 를 누르면 브라우저가 전체화면부터 끈다
@@ -325,6 +336,8 @@ document.addEventListener('pointerlockchange', () => {
   if (performance.now() - startedAt < 1000) holdMouse(false);
   else pause();
 });
+// 새 층이 쌓이는 동안은 층 이동과 사격을 막는다. 연출이 끝나면 새 층을 보고 있는 상태에서 이어진다
+const building = () => game?.phase === 'build';
 const moveAim = (e) =>
   aim.move(e, { left: 0, right: innerWidth - 1, top: view?.top ?? 0, bottom: innerHeight - 1 - (view?.top ?? 0) }, screen === 'playing');
 addEventListener('pointermove', moveAim);
@@ -332,13 +345,13 @@ addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (screen === 'playing') camera.wheel(wheelNotches(e, window.top === window ? browserZoom(window) : 1), performance.now() / 1000);
+    if (screen === 'playing' && !building()) camera.wheel(wheelNotches(e, window.top === window ? browserZoom(window) : 1), performance.now() / 1000);
   },
   { passive: false },
 );
 // pointerdown 은 다른 버튼이 이미 눌려 있으면 오지 않아 연사가 씹히므로 mousedown 을 쓴다
 canvas.addEventListener('mousedown', (e) => {
-  if (screen !== 'playing' || e.button !== 0 || performance.now() < armedAt) return;
+  if (screen !== 'playing' || e.button !== 0 || building() || performance.now() < armedAt) return;
   if (!aim.locked) {
     moveAim(e);
     holdMouse(false);
@@ -363,18 +376,17 @@ addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyF') {
     fullscreen.set(!document.fullscreenElement);
     refreshOptions();
-  } else if (screen === 'guide' && e.code === 'ArrowLeft') guide.turn(-1);
-  else if (screen === 'guide' && e.code === 'ArrowRight') guide.turn(1);
+  } else if (screen === 'guide' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+    guide.turn(e.code === 'ArrowLeft' ? -1 : 1);
+    sound.page();
+  }
 });
 const guide = new Guide();
 const refreshOptions = setupOptions({
   aim,
   sound,
   fullscreen,
-  onPreview() {
-    sound.preview();
-    setTimeout(() => screen !== 'playing' && sound.suspend(), 450);
-  },
+  onPreview: () => sound.shot(),
 });
 $('start').addEventListener('click', shootStart);
 $('option').addEventListener('click', () => !title.shot && openOptions());
@@ -399,6 +411,7 @@ function titleFrame(dt) {
   const hover = screen === 'title' && ['start', 'option'].find((id) => $(id).matches(':hover, :focus-visible'));
   if (title.update(dt)) showGuide();
   else title.draw(ctx, view, dpr, hover);
+  if (!title.shot) ambience.title(dt);
 }
 
 function gameFrame(dt) {
@@ -420,7 +433,9 @@ function gameFrame(dt) {
     clock += dt;
     camera.update(dt);
     director.update(dt, game, camera.position);
+    if (screen !== 'ending') ambience.update(dt, game, camera.position, director);
   }
+  sound.listen(camera.position);
 
   if (screen === 'playing' && game.over) {
     endingLeft = game.over.reason === 'wiped' ? 1.5 : 1.1; // 마지막 장면을 보여준 뒤 결과로
@@ -472,6 +487,7 @@ if (debug) {
     director,
     title,
     aim,
+    sound,
     // 캐릭터의 특정 부위가 지금 화면 어디에 보이는지(CSS 픽셀)
     locate(id, part = 'body') {
       const a = game.actors.find((b) => b.id === id);

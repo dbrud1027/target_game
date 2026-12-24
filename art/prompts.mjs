@@ -64,6 +64,18 @@ ${STYLE}
 Each big pixel is about 9 real pixels wide.
 ${FLAT}`,
   }])),
+  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}_sit`, {
+    size: '2880x960', refs: [`raw:staff_${who}_vline`],
+    prompt: `The attached picture is the approved sprite sheet of a faceless ${who}. Draw a NEW sheet of the SAME character SITTING. Same person at exactly the same scale and pixel density: identical head size, slim body, hairstyle, V-line face without any features, flat colours. If this figure stood up it would be exactly 72 big pixels tall like in the attached sheet.
+${STAFF}
+${FACES.blank}
+SITTING POSE: side view turned slightly towards us, facing RIGHT. The seat is INVISIBLE: draw NO chair, NO stool, NO desk, NO props except where named, only the person, as if the chair had been removed. The bottom of the thighs is exactly 20 big pixels above the soles of the shoes. The thighs run forward HORIZONTALLY to the right, the knees bend at ninety degrees, the shins drop straight DOWN and both feet stand flat on the same floor line. The hips are at the far left, the torso rises upright from them, so from the side the body clearly reads as the shape of a chair: vertical torso, horizontal thighs, vertical shins. Sitting height is about 57 big pixels from the soles to the top of the head, so clearly shorter than the standing figures. It must be obvious at first glance that this person SITS and does not stand, crouch or squat.
+${STYLE}
+Each big pixel is about 9 real pixels wide; a seated figure is about 515 real pixels tall.
+${FLAT}
+Layout: exactly 1 row and 5 columns, evenly spaced, the same scale and the same floor line everywhere, wide empty gaps so nothing touches or is cropped. Poses, left to right:
+1 typing on an invisible keyboard: both forearms reach forward horizontally to the right about 38 big pixels above the floor, back slightly bent towards the screen; 2 the same typing pose with one hand lifted 2 big pixels higher; 3 resting: leaning back a little, both hands lying on the thighs, head level; 4 looking down at a small flat dark phone held in both hands just above the knees, head bowed; 5 suddenly SICK while seated: bent far forward over the knees, both hands clutching the bowed head, the skin of the face and hands turned ashen grey with two or three thin black veins.`,
+  }])),
   ...Object.fromEntries(Object.entries({
     office: ['괴물', `a colossal hunched giant made of living black shadow, once an overworked office employee. Towering, TALLER THAN WIDE (about 100 pixels wide and 145 tall when prowling), enormous sloped shoulders almost touching the ceiling, very long heavy arms whose knuckles reach the ground, short thick legs, a small head pushed forward between the shoulders with ONE large pale round eye with an icy-blue iris, a torn shirt collar and loose tie. Smoky wisps peel off its back.`],
     meeting: ['괴물', `a towering column of many fused shadow people, like a whole meeting that melted together. A dozen round pale eyes of different sizes with blue irises stare from all over it, several thin whispering mouths, many long thin hands sticking out of the mass; it shuffles on a skirt of hands. The largest eye sits in a lump-like head at the very top.`],

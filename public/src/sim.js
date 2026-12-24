@@ -45,7 +45,8 @@ function addFloor(s) {
     culprit: null, // 마지막 직원을 죽인 괴물의 id
     lastKiller: null,
   });
-  const spots = shuffled(s, ROOMS[room].spots);
+  const { seats, spots: standing } = ROOMS[room];
+  const spots = [...shuffled(s, seats.map(([x]) => x)), ...shuffled(s, standing)]; // 의자부터 채운다
   const staff = intBetween(s, RULES.staffMin, RULES.staffMax);
   for (let n = 0; n < staff; n++) addHuman(s, index, spots[n]);
 }
@@ -301,9 +302,12 @@ function chooseTask(s, a) {
     }
   }
   const taken = others.map((b) => (b.state === 'walk' ? b.goal.x : b.x));
-  const spots = ROOMS[s.floors[a.floor].room].spots.filter((x) => taken.every((t) => Math.abs(t - x) > 10));
+  const free = (list) => list.filter((x) => taken.every((t) => Math.abs(t - x) > 10));
+  const { seats, spots } = ROOMS[s.floors[a.floor].room];
+  const chairs = free(seats.map(([x]) => x));
+  const choices = chairs.length > 0 && random(s) < HUMAN.sitChance ? chairs : free(spots);
   a.state = 'walk';
-  a.goal = { x: spots.length > 0 ? pickOne(s, spots) : a.x, talkTo: null };
+  a.goal = { x: choices.length > 0 ? pickOne(s, choices) : a.x, talkTo: null };
 }
 
 const approach = (from, to, most) => from + Math.max(-most, Math.min(most, to - from));
@@ -433,7 +437,7 @@ function hunt(s, m, dt) {
     leaveTalk(s, nearest);
     nearest.state = 'grabbed';
     nearest.goal = null;
-    emit(s, 'grab', { floor: m.floor, x: nearest.x, y: footY(nearest) });
+    emit(s, 'grab', { floor: m.floor, x: nearest.x, y: footY(nearest), look: nearest.look });
     return;
   }
   walkTo(m, nearest.x, s.params.monsterSpeed, dt);
@@ -493,7 +497,7 @@ function charge(s, m, dt) {
   m.area = null;
   m.state = 'rest';
   m.timer = between(s, s.params.restTime);
-  emit(s, 'blast', { floor: m.floor, left, right, victims: victims.length });
+  emit(s, 'blast', { id: m.id, floor: m.floor, left, right, victims: victims.length });
   if (victims.length === 0) return;
   m.kills += victims.length;
   s.floors[m.floor].lastKiller = m.id;
@@ -519,7 +523,7 @@ function climb(s, m, dt) {
 function removeActor(s, a, cause) {
   leaveTalk(s, a);
   s.actors = s.actors.filter((b) => b !== a);
-  emit(s, 'death', { id: a.id, actor: a.type, infected: Boolean(a.infection), cause, floor: a.floor, x: a.x, y: footY(a) });
+  emit(s, 'death', { id: a.id, actor: a.type, look: a.look, infected: Boolean(a.infection), cause, floor: a.floor, x: a.x, y: footY(a) });
   if (a.type === 'human') {
     s.corpses.push({ id: a.id, look: a.look, floor: a.floor, x: a.x, lane: a.lane, dir: a.dir, lift: a.lift, age: 0 });
     for (const m of s.actors) if (m.target === a.id) m.target = null;

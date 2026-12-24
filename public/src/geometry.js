@@ -3,15 +3,31 @@
 import { DOT, FLOOR, ROOMS } from './config.js';
 import { HITS } from './hitmasks.js';
 
+const DESKS = new Set(['office', 'meeting', 'archive']); // 앉으면 타자를 치는 방
 const LANE_GAP = 2; // 앞줄에 선 사람일수록 화면 아래쪽에 그린다
 const cycle = (a, fps, frames) => frames[Math.floor(a.clock * fps) % frames.length];
+
+// 직원이 앉아 있는 자리 [x, 바라보는 쪽]. 서 있으면 undefined
+export function seatOf(a) {
+  if (a.type !== 'human' || (a.state !== 'work' && a.state !== 'talk')) return undefined;
+  if (a.infection && a.infection.t / a.infection.total >= 0.5) return undefined; // 증상이 심해지면 벌떡 일어난다
+  return ROOMS[a.floor % ROOMS.length].seats.find(([x]) => x === a.x);
+}
 
 function staffFrame(a) {
   if (a.state === 'grabbed') return cycle(a, 7, ['grab1', 'grab2']);
   const sick = a.infection ? a.infection.t / a.infection.total : 0;
   if (sick >= 0.8) return cycle(a, 10, ['transform', 'convulse', 'transform']);
   if (sick >= 0.5) return cycle(a, 7, ['convulse', 'sick']);
-  if (sick > 0 && a.shake !== 0) return 'sick'; // 초반에는 움찔할 때만 드러난다
+  const seat = seatOf(a);
+  if (sick > 0 && a.shake !== 0) return seat ? 'sitsick' : 'sick'; // 초반에는 움찔할 때만 드러난다
+  if (seat) {
+    if (a.state === 'talk') return 'rest';
+    // 책상 앞에서는 타자를 치다 가끔 쉬고, 소파와 스툴에서는 쉬거나 휴대폰을 본다
+    const desk = DESKS.has(ROOMS[a.floor % ROOMS.length].id);
+    const pause = cycle(a, 0.3, desk ? [0, 0, 0, 1] : [1, 2, 2]);
+    return pause === 0 ? cycle(a, 5, ['type1', 'type2']) : pause === 1 ? 'rest' : 'phone';
+  }
   switch (a.state) {
     case 'flee': return a.still ? 'freeze' : cycle(a, 9, ['run1', 'run2']);
     case 'walk': return cycle(a, 6, ['walk1', 'idle', 'walk2', 'idle']);
@@ -30,13 +46,15 @@ function monsterFrame(a) {
 
 // 지금 보이는 그림: 시트, 자세, 방향(1 오른쪽, -1 왼쪽), 크기 배율
 export function pose(a) {
-  const side = a.dir < 0 ? -1 : 1;
+  const seat = seatOf(a);
+  const side = (seat ? seat[1] : a.dir) < 0 ? -1 : 1;
   if (a.type === 'human') return { sheet: 'staff', frame: `${a.look}_${staffFrame(a)}`, side, size: 1 };
   return { sheet: `m_${ROOMS[a.kind].id}`, frame: monsterFrame(a), side, size: a.grow };
 }
 
 export function footY(a) {
-  const base = FLOOR.base + (a.lane - 2) * LANE_GAP + (a.lift ?? 0) + (a.bob ?? 0);
+  const lane = seatOf(a) ? 2 : a.lane; // 의자는 배경에 붙어 있으므로 앉으면 맨 뒷줄에 맞춘다
+  const base = FLOOR.base + (lane - 2) * LANE_GAP + (a.lift ?? 0) + (a.bob ?? 0);
   if (!a.climb) return a.floor * FLOOR.h + base;
   const { from, to, p } = a.climb;
   return (from + (to - from) * p) * FLOOR.h + base;

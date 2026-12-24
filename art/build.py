@@ -14,6 +14,9 @@ OUT = px.ROOT / 'public' / 'sprites'
 SRC = px.ROOT / 'public' / 'src'
 ROOMS = ['office', 'meeting', 'pantry', 'server', 'lounge', 'archive', 'executive']
 STAFF = ['idle', 'walk1', 'walk2', 'work1', 'work2', 'talk', 'run1', 'run2', 'freeze', 'grab1', 'grab2', 'sick', 'convulse', 'transform', 'fallen']
+SITTING = ['type1', 'type2', 'rest', 'phone', 'sitsick']
+SEATED = {'man': 0.775, 'woman': 0.79}  # 앉은 그림은 크게 그려져서 머리 크기가 서 있는 그림과 같아지게 줄인다
+HIP = 9  # 앉은 그림에서 엉덩이 왼쪽 끝부터 좌석 한가운데까지
 STAFF_DOT = {'man': 9.1, 'woman': 8.95}  # 원본에서 도트 하나의 크기. 남자가 여자보다 조금 크게
 W, H, GROUND, TOP, STAIRS = 810, 270, 249, 30, 78  # 층의 크기, 바닥선, 전등 아래쪽, 계단실 폭
 LAMPS = [163, 329, 497, 666]  # 그림 속 전등 자리
@@ -143,9 +146,9 @@ def solid(img, at, head, close, grow, step):
     return out
 
 
-def pack(name, images, names, cols, glow=None, heads=None, close=0, grow=0, step=0):
+def pack(name, images, names, cols, glow=None, heads=None, close=0, grow=0, step=0, at=None):
     """모든 칸의 발밑 가운데가 같은 자리에 오도록 한 장에 모은다. glow 는 어둠 위에 다시 그릴 빛나는 부분"""
-    at = [anchor(i) for i in images]
+    at = at or [anchor(i) for i in images]
     left, right = max(at), max(i.shape[1] - a for i, a in zip(images, at))
     w, h = left + right, max(i.shape[0] for i in images)
     rows = -(-len(images) // cols)
@@ -260,6 +263,12 @@ def chin(a, hair, shade):
     return out
 
 
+def hip(img):
+    """앉은 그림의 기준은 좌석 한가운데. 허벅지 높이에서 가장 왼쪽이 엉덩이다"""
+    band = img[-24:-16] != px.CLEAR
+    return int(np.nonzero(band.any(0))[0][0]) + HIP
+
+
 def staff():
     """얼굴 없는 남녀 시트를 한 장에 모은다"""
     from scipy.ndimage import binary_dilation, label
@@ -270,13 +279,17 @@ def staff():
     for who, dot in STAFF_DOT.items():
         allowed = [hair, suit, 9, 10, skin, shade, white, stocking if who == 'woman' else line]  # 단색에 가깝게, 꼭 필요한 색만
         a = px.indexed(px.snap(px.load(f'staff_{who}_vline'), dot, eyes=True), allowed)
+        seated = px.indexed(px.snap(px.load(f'staff_{who}_sit'), 9, eyes=True), allowed)
+        poses = [*zip(STAFF, px.split(a, 3, 5)), *zip(SITTING, px.split(seated, 1, 5))]
         tall = 0
-        for pose, (img, _) in zip(STAFF, px.split(a, 3, 5)):
+        for pose, (img, _) in poses:
+            if pose in SITTING:
+                img = px.resize(img, *(round(v * SEATED[who]) for v in img.shape[::-1]))
             part, n = label(img == hair, structure=np.ones((3, 3)))  # 머리카락이 아닌 검정은 정장 색으로 모아 얼룩을 없앤다
             upper = 1 if pose == 'fallen' else 0.35  # 머리와 포니테일이 있는 높이
             loose = [k for k in range(1, n + 1) if np.nonzero(part == k)[0].mean() > len(img) * upper]
             img = np.where(np.isin(part, loose), suit, img)
-            if pose not in ('sick', 'convulse', 'transform'):
+            if pose not in ('sick', 'convulse', 'transform', 'sitsick'):
                 img = np.vstack([chin(img[: len(img) // 2], hair, shade), img[len(img) // 2 :]]) if pose != 'fallen' else chin(img, hair, shade)
             if pose == 'talk':
                 img = fit(img, tall)
@@ -290,16 +303,18 @@ def staff():
                         cloth = near[np.isin(near, [suit, line, stocking])]
                         if len(cloth) > 2 and (tone_ in (suit, line, stocking) or len(cloth) > 0.7 * len(near)):
                             img[spot] = np.bincount(cloth).argmax()
-            if pose == 'sick':
-                img[: len(img) // 3] = np.where(img[: len(img) // 3] == shade, 10, img[: len(img) // 3])
+            if pose in ('sick', 'sitsick'):
+                part = len(img) // (3 if pose == 'sick' else 1)
+                img[:part] = np.where(img[:part] == shade, 10, img[:part])
             images.append(np.select([img == hair, img == suit, img == line, img == stocking], [0, 2, 4, 5], img))  # 벽보다 확실히 어둡게
-    names = [f'{who}_{pose}' for who in ('man', 'woman') for pose in STAFF]
+    names = [f'{who}_{pose}' for who in ('man', 'woman') for pose in [*STAFF, *SITTING]]
     glow = [np.full_like(i, px.CLEAR) for i in images]
     for k, n in enumerate(names):
         if n.endswith(('convulse', 'transform')):  # 홀린 눈
             top = len(images[k]) // (6 if n.endswith('convulse') else 3)
             glow[k][:top] = np.where(images[k][:top] == white, white, px.CLEAR)
-    return pack('staff', images, names, len(STAFF), glow, close=1, grow=1, step=1)
+    at = [hip(i) if n.split('_')[1] in SITTING else anchor(i) for i, n in zip(images, names)]
+    return pack('staff', images, names, len(STAFF) + len(SITTING), glow, close=1, grow=1, step=1, at=at)
 
 
 TITLE_EYE = (490, 224)  # 창에 비친 괴물의 눈 자리

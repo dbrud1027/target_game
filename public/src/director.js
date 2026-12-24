@@ -1,5 +1,5 @@
 // 공포 연출 담당. 규칙에는 손대지 않고, 규칙이 알려 준 사건을 흔들림·조명·핏자국·소리로 바꾼다.
-import { FLOOR, RULES } from './config.js';
+import { FLOOR, ROOMS, RULES } from './config.js';
 import { BLOOD } from './skin.js';
 import { monstersAlive, staffAlive, timeLeft } from './sim.js';
 
@@ -37,6 +37,7 @@ export class Director {
     this.marker = null; // 맞혔다는 표시 { crit, age }
     this.offset = { x: 0, y: 0 }; // 지금 화면이 밀린 정도. 명중 판정도 같은 값을 쓴다
     this.danger = 0; // 위기감 0~1. 심장 박동과 붉은 테두리의 세기
+    this.second = 0; // 남은 시간(초)
     this.beat = 0;
     this.nextBeat = 1;
     this.nextStep = 0;
@@ -67,46 +68,50 @@ export class Director {
         break;
       case 'transform':
         this.shake(0.55 * near);
-        this.sound.roar(near);
+        this.sound.roar(e.x, e.floor, game.floors[e.floor].room);
         this.shards(e.x, e.y + 40, 30, 200);
         this.erupt(e.x, e.floor, 0, 14);
         this.hear(e.floor, camera);
-        this.flicker(this.light(e.floor));
+        this.flicker(e.floor);
         break;
       case 'grab':
-        this.sound.scream(near * 0.7);
+        this.sound.scream(e.x, e.floor, e.look, 0.45);
         this.hear(e.floor, camera);
         break;
       case 'charge':
-        this.sound.siren();
+        this.sound.charge(e.id, game.actors.find((a) => a.id === e.id)?.x ?? FLOOR.w / 2, e.floor, game.params.skillCharge);
         break;
       case 'blast':
         this.shake(near);
-        this.sound.boom(near);
+        this.sound.blast(e.id, (e.left + e.right) / 2, e.floor);
         // 가운데에서 바깥으로 번지며 그림자 가시가 솟는다
         for (let x = e.left + 20; x < e.right; x += 44) {
           this.erupt(x, e.floor, Math.abs(x - (e.left + e.right) / 2) / 900, 8);
           this.shards(x, e.floor * FLOOR.h + 24, 8, 260);
         }
         this.light(e.floor).blackout = 2.2;
+        this.sound.blackout(e.floor);
         break;
       case 'shutterDown':
         this.shake(0.3 * near);
-        this.sound.shutter(near);
+        this.sound.shutter(e.floor);
         break;
       case 'shutterClosed':
         this.shake((e.trapped ? 0.75 : 0.35) * near);
-        if (e.trapped) this.sound.boom(near);
+        if (e.trapped) this.sound.boom(FLOOR.w / 2, e.floor, 0.7);
+        break;
+      case 'restored':
+        this.sound.arrive(e.floor);
         break;
       case 'levelUp':
         this.landed = false;
         this.lightning = 1;
-        this.sound.levelUp();
+        this.sound.levelUp(e.floor);
         break;
       case 'over':
         this.scare = { reason: e.reason, kind: e.kind, age: 0 };
         this.shake(1);
-        this.sound.over(e.reason);
+        this.sound.over(e.reason, e.kind);
         break;
     }
   }
@@ -118,10 +123,10 @@ export class Director {
     this.kick = { x: rand(-1, 1), power: crit ? 1.2 : 1 };
     this.trauma = Math.max(this.trauma, Math.min(SHOT_TRAUMA_MAX, this.trauma + SHOT_TRAUMA));
     this.sound.shot();
+    this.sound.impact({ x, y, kind, part });
     this.marks.push({ x, y, kind: crit ? 'crit' : 'hit', tint: crit ? 'head' : kind, age: 0 });
     if (struck) {
       this.marker = { crit, age: 0 };
-      this.sound.hit(crit);
     }
     if (kind === 'hurt') {
       this.shards(x, y, crit ? 20 : 11, 170);
@@ -142,12 +147,13 @@ export class Director {
       this.shards(e.x, e.y + 70, e.cause === 'shutter' ? 60 : 44, 260);
       this.burst(e.x, e.y + 80, SPARK, 10, 240);
       this.shake(0.4 * near);
-      this.sound.kill(near);
+      this.sound.kill(e.id, e.x, e.floor);
       return;
     }
     this.burst(e.x, e.y + 24, BLOOD, 34, 210);
     if (e.cause === 'shot') return;
-    this.sound.scream(near);
+    this.sound.splat(e.x, e.floor);
+    this.sound.scream(e.x, e.floor, e.look);
     if (distance < 1) {
       this.shake(0.25);
       this.splats.push({ x: Math.random(), y: rand(0.25, 1), shape: `burst${Math.ceil(rand(1, 4))}`, age: 0 });
@@ -178,10 +184,12 @@ export class Director {
     this.effects.push({ kind: 'blast', x, y: floor * FLOOR.h + FLOOR.base - 4, side: Math.random() < 0.5 ? -1 : 1, fps, age: -wait });
   }
 
-  flicker(light) {
+  flicker(floor) {
+    const light = this.light(floor);
     if (this.time - light.last < FLICKER_GAP) return;
     light.last = this.time;
     light.flicker = 0;
+    this.sound.flicker(floor);
   }
 
   light(floor) {
@@ -231,6 +239,11 @@ export class Director {
     this.danger = easeTo(this.danger, clamp(goal), 2.5, dt);
     this.sound.mood(this.danger);
 
+    // 마지막 10초는 초침 소리로 센다
+    const left = Math.ceil(timeLeft(game));
+    if (left !== this.second && left <= 10 && left > 0 && game.phase === 'play' && !game.over) this.sound.second(left <= 3);
+    this.second = left;
+
     this.beat = Math.max(0, this.beat - dt * 3.2);
     this.nextBeat -= dt;
     if (this.nextBeat <= 0) {
@@ -251,7 +264,7 @@ export class Director {
         const hunted = game.actors.filter((a) => a.type === 'monster').map((a) => a.floor);
         const floor = hunted.length > 0 && Math.random() < 0.6 ? hunted[0] : Math.floor(Math.random() * game.floors.length);
         this.light(floor).blackout = rand(2, 3.6);
-        this.sound.buzz(0.7);
+        this.sound.blackout(floor);
       }
     }
     for (const f of game.floors) {
@@ -263,7 +276,7 @@ export class Director {
 
       l.next -= dt;
       if (l.next <= 0) {
-        this.flicker(l);
+        this.flicker(f.index);
         l.next = monster ? rand(0.9, 2) : sickness > 0 ? rand(0.8, 2.4) - sickness * 0.4 : rand(7, 22);
       }
       if (l.flicker >= 0) {
@@ -294,13 +307,14 @@ export class Director {
       const heavy = game.actors.filter((a) => a.type === 'monster' && MOVING.has(a.state) && Math.abs(a.floor - camera) < 1.2);
       if (heavy.length > 0) {
         this.trauma = Math.max(this.trauma, 0.3);
-        this.sound.step(1);
+        // 떠다니는 괴물은 발소리가 없다
+        for (const m of heavy) if (!ROOMS[m.kind].monster.flies) this.sound.step(m.x, m.floor);
       }
     }
     if (game.phase === 'build' && !this.landed && this.buildProgress(game) >= LANDING) {
       this.landed = true;
       this.shake(1);
-      this.sound.boom(1);
+      this.sound.boom(FLOOR.w / 2, game.floors.length - 1);
       const y = (game.floors.length - 1) * FLOOR.h + 6;
       for (let x = 0; x < FLOOR.w; x += 10) this.burst(x, y, DUST, 2, 160);
     }

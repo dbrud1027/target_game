@@ -49,12 +49,12 @@ export function setupOptions({ aim, sound, fullscreen, onPreview }) {
     fullscreen.set(true);
     setSensitivity(SENSITIVITY.standard);
   });
-  setupPad(aim);
+  setupPad(aim, sound);
   return refresh;
 }
 
 // 감도를 시험해 보는 칸. 안에서는 게임과 똑같이 움직인 거리에 감도를 곱하고, 누르면 총알구멍이 남는다
-function setupPad(aim) {
+function setupPad(aim, sound) {
   const pad = $('opt-pad');
   const dot = pad.querySelector('i');
   const spot = { x: 0, y: 0 };
@@ -79,6 +79,7 @@ function setupPad(aim) {
     const hole = document.createElement('b');
     hole.style.transform = dot.style.transform;
     pad.append(hole);
+    sound.puncture();
     const holes = pad.querySelectorAll('b');
     if (holes.length > 12) holes[0].remove();
   });

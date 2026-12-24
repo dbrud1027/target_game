@@ -2,6 +2,42 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 23:07 · 직원이 의자와 소파에 앉아서 일함(앉은 그림 남녀 5자세씩), 배경 음악과 모든 효과음을 새로 넣고 총성을 실제 총처럼 바꿈, 보고 있는 층이 크게 들리는 3D 소리, 층이 쌓이는 동안 조작 잠금, 발사 설명의 해고 문구를 붉은색으로
+
+- 서서 일하는 것처럼 보이던 자세와 증축 중 화면 튐을 고치고, 딱총 같던 소리를 게임 분위기에 맞추려고. 자리 배치가 바뀌어 봇의 도달 레벨은 초보/보통/숙련 3/8/14에서 3/7/13
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/prompts.mjs`
+  - 수정: `public/gallery.html`
+  - 수정: `public/guide/floors.gif`
+  - 수정: `public/guide/shoot.gif`
+  - 수정: `public/guide/transform.gif`
+  - 수정: `public/sprites/staff.png`
+  - 수정: `public/sprites/staff_glow.png`
+  - 추가: `public/src/ambience.js`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/config.js`
+  - 수정: `public/src/director.js`
+  - 수정: `public/src/geometry.js`
+  - 수정: `public/src/guide.js`
+  - 수정: `public/src/hitmasks.js`
+  - 수정: `public/src/main.js`
+  - 추가: `public/src/music.js`
+  - 수정: `public/src/options.js`
+  - 수정: `public/src/render.js`
+  - 수정: `public/src/sheets.js`
+  - 수정: `public/src/sim.js`
+  - 추가: `public/src/synth-worker.js`
+  - 추가: `public/src/synth.js`
+  - 수정: `public/style.css`
+  - 수정: `tests/baseline.json`
+  - 수정: `tests/e2e/flow.test.mjs`
+  - 수정: `tests/e2e/menu.test.mjs`
+  - 추가: `tests/e2e/sound.test.mjs`
+  - 수정: `tests/unit/rules.test.mjs`
+  - 추가: `tests/unit/sound.test.mjs`
+
 ## 2026-12-24 22:38 · 버티는 시간 40초 시작·레벨마다 +20초, 마우스를 붙잡지 못하는 창에서도 감도 적용, 옵션 닫기를 저장으로
 
 - 기획자 요청. 플레이타임이 늘어지고 감도가 체감되지 않는다는 의견. 난이도 변화(봇 100판, 리타이어 레벨 중앙값): 초보 3→3, 보통 6→8, 숙련 14→14. 바쁜 컴퓨터에서 가끔 틀리던 브라우저 테스트 2개도 안정화
