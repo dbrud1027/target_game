@@ -18,6 +18,17 @@ const musicLevel = (page) => page.evaluate(async () => {
   return loudest;
 });
 
+// 막힌 창에서는 누르기 전에 소리가 나지 않는 것은 sound.test.mjs 의 첫 테스트가 확인한다
+test('소리가 허용된 창(exe)에서는 아무것도 누르지 않아도 타이틀 음악이 나온다', async (t) => {
+  const game = await openGame({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  t.after(game.close);
+  const { page } = game;
+  await page.waitForFunction(() => __game.sound.ready && __game.sound.ctx?.state === 'running', null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  assert.ok((await musicLevel(page)) > 0.01, '타이틀 음악');
+  assert.deepEqual(game.errors, []);
+});
+
 test('START 를 누르면 음악과 사무실 소리가 끊기고 총성만 남으며, 게임 방법 화면이 다 밝아진 뒤 음악이 시작된다', async (t) => {
   const game = await openGame({ params: '&windowed=1' });
   t.after(game.close);

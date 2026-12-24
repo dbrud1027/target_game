@@ -15,7 +15,7 @@
 - `public/src/camera.js` 휠 입력과 층 단위 정지.
 - `public/src/director.js` 공포 연출(흔들림, 전등, 정전, 번개, 심장 박동, 핏자국). 규칙에는 영향을 주지 않는다. 화면 흔들림은 명중 판정에도 똑같이 더해 "보이는 곳 = 맞는 곳"을 지킨다.
 - `public/src/images.js` 그림 불러오기, `skin.js` 그림 찍기, `render.js` 화면 배치(960x540 도트 그림판에 그려 통째로 키움), `light.js` 방마다 다른 등기구와 빛(`LIGHTS`).
-- 소리는 음원 파일 없이 모두 코드로 만든다. `synth.js` 파형 만들기(`RECIPES`, 총성·키보드·괴물 등. `synth-worker.js` 가 화면이 뜨는 동안 따로 계산), `audio.js` 재생과 3D 소리(귀는 보고 있는 층 한가운데. 바로 위아래 층은 작고 먹먹하고 그보다 먼 층은 들리지 않는다. 난 자리에 따라 좌우가 갈린다. 거리는 `REACH`, 옆 층의 크기는 `NEXT`), `music.js` 배경 음악(타이틀은 초침과 오르골 왈츠 `WALTZ`, 게임 방법과 게임 중은 느린 라단조 `CHORDS`. 화면마다 악기 크기가 다르고 위험할수록 불협화음이 커진다. 전체 크기는 `LOUD`), `aftermath.js` 엔딩 일러스트마다 나는 비와 바람(`SCENERY`), `ambience.js` 방마다 가끔 나는 사무실 소리(`LIFE`). 브라우저 규칙 때문에 유저가 처음 누른 뒤부터 소리가 난다.
+- 소리는 음원 파일 없이 모두 코드로 만든다. `synth.js` 파형 만들기(`RECIPES`, 총성·키보드·괴물 등. `synth-worker.js` 가 화면이 뜨는 동안 따로 계산), `audio.js` 재생과 3D 소리(귀는 보고 있는 층 한가운데. 바로 위아래 층은 작고 먹먹하고 그보다 먼 층은 들리지 않는다. 난 자리에 따라 좌우가 갈린다. 거리는 `REACH`, 옆 층의 크기는 `NEXT`), `music.js` 배경 음악(타이틀은 초침과 오르골 왈츠 `WALTZ`, 게임 방법과 게임 중은 느린 라단조 `CHORDS`. 화면마다 악기 크기가 다르고 위험할수록 불협화음이 커진다. 전체 크기는 `LOUD`), `aftermath.js` 엔딩 일러스트마다 나는 비와 바람(`SCENERY`), `ambience.js` 방마다 가끔 나는 사무실 소리(`LIFE`). 브라우저에서는 규칙 때문에 유저가 처음 누른 뒤부터 소리가 나고, exe 에서는 켜자마자 난다(`wake`).
 - `public/sprites`, `public/src/sheets.js`, `public/src/hitmasks.js` 는 `art/build.py` 가 만드는 파일이라 직접 고치지 않는다.
 - `public/src/title.js` 타이틀 화면과 START 를 쏘는 연출. 그림은 캔버스에 그리고, 클릭은 그 위에 겹친 투명한 진짜 버튼(`#start`, `#option`)이 받는다.
 - `public/src/ending.js` 게임 오버 연출. 전멸이면 괴물의 손(`end_hand`)이 덮치고, 오사 3번이면 감옥 창살(`end_bars`)이 내려온 뒤 화면이 꺼졌다가 엔딩 일러스트(`end_wiped_1~3`, `end_fired_1~3`)가 떠오른다. 몇 번째 그림 차례인지는 `storage.js` 가 브라우저에 저장한다.

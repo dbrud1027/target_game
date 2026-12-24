@@ -79,6 +79,14 @@ export class Sound {
     return Object.keys(RECIPES).every((name) => this.buffers[name]);
   }
 
+  // 켜자마자 소리를 낼 수 있으면 바로 낸다. exe 는 허용된 채로 창을 띄우고, 보통의 브라우저는 처음 누를 때까지 막는다(start)
+  async wake() {
+    const ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+    await Promise.race([ctx.resume(), new Promise((give) => setTimeout(give, 1500))]); // 막혀 있으면 resume 이 끝나지 않는다
+    if (ctx.state === 'running' && !this.ctx) this.start(ctx);
+    else ctx.close();
+  }
+
   // 브라우저는 유저가 무언가를 누른 뒤에만 소리를 허용하므로, 누를 때마다 부른다
   start(ctx) {
     if (!this.ctx) this.connect(ctx ?? new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }));

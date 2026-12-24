@@ -2,6 +2,21 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-25 01:54 · exe 를 켜면 바로 음악이 나오게
+
+- 처음 누를 때까지 소리를 막는 것은 브라우저의 규칙이라, 창을 직접 띄우는 exe 에서는 풀었다. 화면이 열리고 0.6초쯤 뒤 타이틀 음악이 시작된다
+- 타이틀에서 쓰는 소리부터 먼저 만들어 기다리는 시간을 줄였다. 브라우저로 열 때는 전처럼 처음 누른 뒤부터 소리가 난다
+- 버튼 소리 테스트에 사무실의 종이 소리가 우연히 섞여 실패하던 것을 고쳤다
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `desktop/launcher.cs`
+  - 수정: `public/src/audio.js`
+  - 수정: `public/src/main.js`
+  - 수정: `public/src/synth.js`
+  - 수정: `tests/e2e/helpers.mjs`
+  - 수정: `tests/e2e/music.test.mjs`
+  - 수정: `tests/e2e/sound.test.mjs`
+
 ## 2026-12-25 00:50 · 윈도우용 exe 만들기 추가
 
 - npm run exe 로 dist/OVERTIME.exe 하나를 만든다. 설치와 인터넷 없이 더블클릭으로 실행되고, 창을 닫으면 함께 끝난다

@@ -614,8 +614,11 @@ function space(seed, seconds, time, bright) {
 
 // 이름 → 만드는 법. 앞에 있는 것부터 미리 만든다
 export const RECIPES = {
+  // 적힌 순서대로 만든다. 켜자마자 음악이 나오게 타이틀에서 쓰는 소리부터 둔다
+  second, box, crank, hall: () => space(11, 4.6, 1.15, 3200), hover, press,
+  tone_office: () => tone(1, { hum: [[60, 0.05], [120, 0.1], [240, 0.05], [360, 0.022]], air: [320, 1] }),
   shot1: () => gunshot(1), shot2: () => gunshot(2), shot3: () => gunshot(3),
-  press, hover, powerDown: () => powerDown(4), rain: () => rain(6), piano, hall: () => space(11, 4.6, 1.15, 3200), office: () => space(21, 0.8, 0.16, 5200),
+  powerDown: () => powerDown(4), rain: () => rain(6), piano, office: () => space(21, 0.8, 0.16, 5200),
   key1: () => key(1), key2: () => key(2), key3: () => key(3), key4: () => key(4), key5: () => key(5), space: () => key(6, 1.45),
   click1: () => mouseClick(1), click2: () => mouseClick(2, 2), flicker1: () => flicker(1), flicker2: () => flicker(2),
   heart, thud1: () => thud(1), thud2: () => thud(2), skull: () => skull(1), wall1: () => wall(1), wall2: () => wall(2), clang: () => clang(1),
@@ -623,14 +626,13 @@ export const RECIPES = {
   groanMan: () => groan(3, 98), groanWoman: () => groan(4, 172),
   spray1: () => spray(1), spray2: () => spray(2), spray3: () => spray(3), dissolve: () => dissolve(1), stomp1: () => stomp(1), stomp2: () => stomp(2),
   boom: () => boom(1), shutter: () => shutter(1), charge: () => charge(1), thunder1: () => thunder(1), thunder2: () => thunder(2),
-  box, crank, air, downpour, drag1: () => drag(1), drag2: () => drag(2), casing, flutter1: () => flutter(1), flutter2: () => flutter(2),
+  air, downpour, drag1: () => drag(1), drag2: () => drag(2), casing, flutter1: () => flutter(1), flutter2: () => flutter(2),
   hinge1: () => creak(7, 78, 1.5), hinge2: () => creak(8, 61, 2), mast: () => creak(9, 112, 1.8),
   swoop: () => swoop(1), gateFall: () => gateFall(1), gateSlam: () => gateSlam(1),
-  descend: () => descend(1), toll, second, elevator,
+  descend: () => descend(1), toll, elevator,
   phone, printer: () => printer(1), paper1: () => paper(1), paper2: () => paper(2), chair: () => creak(1, 62, 0.5), wood: () => creak(2, 31, 0.9),
   drip: () => drip(1), cup: () => cup(1), beep, arcade, can: () => can(1), book: () => book(1), bubbles: () => bubbles(1),
   // 방의 공기. 이름은 config.js 의 ROOMS 와 같다
-  tone_office: () => tone(1, { hum: [[60, 0.05], [120, 0.1], [240, 0.05], [360, 0.022]], air: [320, 1] }),
   tone_meeting: () => tone(2, { hum: [[90, 0.09], [180, 0.05], [540, 0.018]], air: [620, 0.9], hiss: 0.05 }),
   tone_pantry: () => tone(3, { hum: [[60, 0.2], [120, 0.16], [180, 0.05]], air: [240, 0.7], extra: (t) => Math.sin(TAU * 60 * t) * Math.sin(TAU * 7 * t) * 0.06 }),
   tone_server: () => tone(4, { hum: [[110, 0.08], [220, 0.12], [331, 0.07], [442, 0.04]], air: [1100, 1.1], hiss: 0.12 }),

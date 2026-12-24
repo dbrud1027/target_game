@@ -2,9 +2,9 @@
 import { chromium } from 'playwright-core';
 import { startServer } from '../../scripts/server.mjs';
 
-export async function openGame({ params = '', width = 1920, height = 1080, before } = {}) {
+export async function openGame({ params = '', width = 1920, height = 1080, before, args = [] } = {}) {
   const server = await startServer(0);
-  const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
+  const browser = await chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({ channel: 'msedge', args }));
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

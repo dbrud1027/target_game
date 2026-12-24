@@ -64,6 +64,7 @@ test('버튼은 커서가 닿을 때와 누를 때 소리가 나고, 옵션에�
   const { page } = game;
   await page.waitForFunction(() => __game.sound.ready, null, { timeout: 60000 });
   await page.keyboard.press('Shift'); // 브라우저가 소리를 허용하게 한다
+  await game.state(() => { __game.sound.at = () => null; }); // 타이틀 사무실에서 가끔 나는 종이 소리가 섞이지 않게 한다
   await record(page);
   const menu = async (action) => {
     await page.evaluate(() => (heard.length = 0));

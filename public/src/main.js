@@ -489,6 +489,7 @@ $('start').disabled = false;
 $('option').disabled = false;
 resize();
 showTitle();
+if (!document.hidden) sound.wake();
 last = performance.now();
 requestAnimationFrame(frame);
 

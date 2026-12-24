@@ -89,6 +89,7 @@ static class Launcher
         }
     }
 
+    // 켜자마자 음악이 나오게, 처음 누를 때까지 소리를 막는 브라우저의 규칙을 이 창에서만 푼다
     // 실행할 때 준 인자는 브라우저에 그대로 넘긴다(확인용)
     static void Show(string address, string home, string[] args)
     {
@@ -98,7 +99,7 @@ static class Launcher
             Process.Start(address); // 둘 다 없으면 유저가 쓰는 브라우저로 연다
             return;
         }
-        string options = "--app=" + address + " --user-data-dir=\"" + Path.Combine(home, "browser") + "\" --start-maximized --force-dark-mode"
+        string options = "--app=" + address + " --user-data-dir=\"" + Path.Combine(home, "browser") + "\" --start-maximized --force-dark-mode --autoplay-policy=no-user-gesture-required"
             + " --no-first-run --no-default-browser-check --disable-background-mode --disable-extensions --disable-sync " + string.Join(" ", args);
         Process.Start(new ProcessStartInfo(browser, options) { UseShellExecute = false });
     }
