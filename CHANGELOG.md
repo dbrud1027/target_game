@@ -2,6 +2,33 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 21:00 · 디자인 시안 3차: 직원 6등신·단색으로 다시 제작(A 얼굴 없음, B 얼굴 있음), 천장 조명을 백색으로 통일하고 공간마다 형태·밝기·면적을 다르게
+
+- 기획자 피드백 반영. 직원 두 안 중 하나를 고르기 전이라 게임에는 아직 적용하지 않음
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/light.js`
+  - 수정: `art/pixelize.py`
+  - 수정: `art/preview.html`
+  - 수정: `art/prompts.mjs`
+  - 추가: `art/sprites/lamps.png`
+  - 추가: `art/sprites/lamps_glow.png`
+  - 수정: `art/sprites/room_archive.png`
+  - 수정: `art/sprites/room_executive.png`
+  - 수정: `art/sprites/room_lounge.png`
+  - 수정: `art/sprites/room_meeting.png`
+  - 수정: `art/sprites/room_office.png`
+  - 수정: `art/sprites/room_pantry.png`
+  - 수정: `art/sprites/room_server.png`
+  - 수정: `art/sprites/sprites.js`
+  - 삭제: `art/sprites/staff.png`
+  - 추가: `art/sprites/staff_blank.png`
+  - 추가: `art/sprites/staff_blank_glow.png`
+  - 추가: `art/sprites/staff_face.png`
+  - 추가: `art/sprites/staff_face_glow.png`
+  - 삭제: `art/sprites/staff_glow.png`
+
 ## 2026-12-24 20:44 · 디자인 시안 2차: 직원(3~4등신, 포니테일, 안광 제거), 단색 핏자국, 방마다 색이 다른 배경 7곳, 라이트 기능
 
 - 기획자 피드백 반영. 괴물은 승인된 모습 그대로 두고 도트만 1.5배 촘촘하게 다시 변환. 게임에는 아직 적용하지 않음

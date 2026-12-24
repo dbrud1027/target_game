@@ -58,10 +58,14 @@ def cuts(prof, p, length):
     return line[::-1]
 
 
+def grid(rgb, p):
+    """원본에서 도트가 나뉘는 가로줄과 세로줄"""
+    return cuts(edge_profile(rgb, 0), p, rgb.shape[0]), cuts(edge_profile(rgb, 1), p, rgb.shape[1])
+
+
 def snap(rgb, p, eyes=False):
     """도트마다 가운데 부분의 중앙값을 뽑는다. eyes 는 흰자 속 작은 동공이 사라지지 않게 지킨다"""
-    ys = cuts(edge_profile(rgb, 0), p, rgb.shape[0])
-    xs = cuts(edge_profile(rgb, 1), p, rgb.shape[1])
+    ys, xs = grid(rgb, p)
     out = np.zeros((len(ys) - 1, len(xs) - 1, 3), np.uint8)
     for j, (y0, y1) in enumerate(zip(ys, ys[1:])):
         my = max(0, (y1 - y0) // 4)

@@ -6,38 +6,54 @@ No text, no letters, no numbers, no labels, no watermark, no frame, no grid line
 
 const FLAT = 'Background: one perfectly flat solid magenta (#FF00FF) fill everywhere, with no floor, no cast shadow and no scenery. Never use magenta or pink inside the characters.';
 
-const STAFF = `Two standard young office workers, elegant and good-looking in a quiet, melancholic way, drawn as slim pixel figures exactly 72 pixels tall, seen in three-quarter view facing RIGHT.
-PROPORTIONS ARE CRITICAL: 3.6 heads tall. The head including hair is only 19 pixels tall and 18 pixels wide; narrow neck, slim shoulders, long legs that take up almost half of the height. NOT chibi, no big head.
-FACE: refined and attractive, clearly readable: a slender tapered jaw, two clear dark eyes (each 3 pixels wide and 3-4 pixels tall, flat matte black irises that are completely dull: NO catch-light, NO sparkle, NO white or pale pixel inside the dark part, only a thin pale grey sliver of eye-white beside the iris), thin dark eyebrows, a one-pixel nose shade, a small calm mouth in a muted rose-grey tone, a soft shadow under the fringe. The features must have strong contrast against the skin, never washed out.
-SKIN: very pale, cool, almost porcelain (#efe6e4, shade #c9bcc0), slightly tired.
-HAIR: pure black with one subtle blue-black highlight tone. BOTH have a full fringe (bangs) hanging down over the forehead to just above the eyes.
-MAN: short neat black hair with a soft fringe, slim very dark suit, white shirt, narrow black tie, black shoes.
-WOMAN: straight black hair tied back in a sleek PONYTAIL at the back of the head, hanging down to the shoulder blades, clearly visible behind the neck as its own shape; full fringe over the forehead and one short strand beside the ear, no other loose hair, slim very dark suit jacket and knee-length pencil skirt, white blouse, sheer dark stockings, black low heels.
-SUITS: nearly black charcoal (#15181f main, #232834 lit planes, #343b4a thin lit edges), much darker than mid grey, with just enough tone steps to read lapels, sleeves and folds.
-Plain and generic office people, nobody stands out.`;
+const STAFF = `Two ordinary slim adult office workers drawn as small, flat, almost monochrome pixel figures exactly 72 pixels tall, seen in three-quarter view facing RIGHT.
+PROPORTIONS ARE CRITICAL: a well-proportioned slim adult body, SIX heads tall. The head including hair is 11 to 12 pixels tall and 9 pixels wide: a small, narrow oval, clearly taller than wide, never round, never broad, never cute. A visible slender neck, shoulders a little over two heads wide, legs that make up half of the height, small hands and feet. NOT chibi, NOT childlike, NOT anime-cute.
+SILHOUETTE: because there is almost no inner detail, the outline must do the work. Elegant, natural and slim like a good fashion sketch: clear shoulders tapering to a narrow waist, slim arms that hang slightly away from the body with a little gap at the waist, long slender legs clearly separated by a thin gap of background, narrow ankles, a relaxed natural stance with one foot slightly forward. Never a stiff rectangular block, never a column.
+FLAT COLOUR, MINIMAL DETAIL: the figure should read as nearly one single dark colour. The whole suit is ONE flat tone (#1c1f26). Only one slightly lighter tone (#2c313b) may be used, very sparingly, as a thin line that separates an arm from the body or one leg from the other. NO folds, NO wrinkles, NO highlights, NO shading patches, NO gradients, NO buttons, NO pockets.
+HAIR: one flat black (#0c0d11), no highlight at all, with a fringe hanging over the forehead.
+SKIN: one flat pale cool tone (#ecdcd6), plus one shadow tone only under the chin.
+MAN: short neat black hair, plain suit, a small white collar with a narrow black tie, black shoes.
+WOMAN: black hair in a slim PONYTAIL tied high at the back of the head and hanging clear of the neck down to the shoulder blades, fitted plain suit jacket with a narrow waist, pencil skirt that follows the hips and narrows at the knee, slim calves, a small white shirt collar, flat dark stockings in one tone, black low heels.`;
+const FACES = {
+  blank: `FACELESS: the face is completely empty, a smooth plain pale surface under the fringe. NO eyes, NO eyebrows, NO nose, NO mouth, not even a hint or a shadow of them. This quiet emptiness is intentional and unsettling.`,
+  face: `FACE: extremely minimal: two small matte black eyes, each 1 pixel wide and 2 pixels tall, and a one or two pixel muted mouth. NO nose, NO eyebrows, NO catch-light, NO eye-white, nothing else.`,
+};
 
 export const PROMPTS = {
   staff_base: {
-    size: '1536x1024', refs: ['raw:staff_base.v1'],
-    prompt: `Create the master character design for a game: the man on the left and the woman on the right, each standing still, full body.
-The attached picture is the approved version. Keep both characters, their faces, suits, proportions, pose and pixel density. Change only two things: remove every catch-light from the eyes of both, and give the woman a ponytail instead of loose hair (keep her fringe).
+    size: '1536x1024', refs: ['raw:guide_staff'],
+    prompt: `Create the master character design for a game. The attached picture is a cut-and-paste mock-up with exactly the right proportions: 6.2 heads tall. Trace it: every head, body, leg and gap keeps exactly the size and position it has in the mock-up. Do not enlarge the heads. Only clean it up: one consistent pixel grid, natural joins between head, neck and collar, and a small white shirt collar for the woman like the man's. Four full-body figures in one row, each standing still, all exactly the same height and on the same baseline.
 ${STAFF}
+Figure 1: the man, ${FACES.blank}
+Figure 2: the woman, ${FACES.blank}
+Figure 3: the same man with a face. ${FACES.face}
+Figure 4: the same woman with a face. ${FACES.face}
 ${STYLE}
-Each big pixel is about 12 real pixels wide, so each figure is about 860 real pixels tall. Only two figures, large, wide gap between them, nothing else.
+Each big pixel is about 12 real pixels wide, so each figure is about 860 real pixels tall. Wide gaps, nothing else in the picture.
 ${FLAT}`,
   },
-  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}`, {
+  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}_blank`, {
     size: '2880x2160', refs: ['raw:staff_base'],
-    prompt: `Create a sprite sheet of ONE character: the ${who.toUpperCase()} from the attached master design. Keep exactly the same face, dull eyes without any catch-light, fringe, hairstyle, suit, colours, slim 3.6-heads proportions and pixel density in every pose. Do not make the head bigger.
+    prompt: `Create a sprite sheet of ONE character: the faceless ${who.toUpperCase()} (figure ${who === 'man' ? 1 : 2}) from the attached master design. Keep exactly the same small narrow head, slim six-heads body and elegant silhouette, hairstyle, flat colours and pixel density in every pose. Never make the head bigger.
 ${STAFF}
+${FACES.blank}
 ${STYLE}
-Each big pixel is about 9 real pixels wide; a standing figure is about 650 real pixels tall. Keep the face as detailed and beautiful as in the master design in every pose.
+Each big pixel is about 9 real pixels wide; a standing figure is about 650 real pixels tall.
 ${FLAT}
-Layout: exactly 3 rows and 5 columns, evenly spaced, the same scale everywhere, wide empty gaps so nothing touches or is cropped. Facing right. Poses, left to right, top to bottom:
-In the terrified poses the eyes are wide open: a clear eye-white with a tiny black pupil, framed above and below by a dark line so they stand out from the pale skin.
+Layout: exactly 3 rows and 5 columns, evenly spaced, the same scale everywhere, wide empty gaps so nothing touches or is cropped. Facing right. Emotion is told by the body only. Poses, left to right, top to bottom:
 Row 1: 1 standing idle, arms relaxed; 2 walking, right leg forward; 3 walking, left leg forward; 4 typing, both forearms raised in front; 5 typing, one hand lifted slightly higher.
-Row 2: 6 talking, one hand raised, mouth slightly open; 7 running away in panic, leaning forward, long stride, mouth open; 8 running, opposite stride; 9 frozen in terror, knees bent, both hands clutching the head, eyes wide; 10 lifted into the air by an unseen grip, legs dangling, arms flailing.
-Row 3: 11 lifted into the air, legs kicking the other way; 12 feeling sick: hunched, one hand on the forehead, ashen grey skin, dark circles under the eyes, a few black veins on neck and cheek; 13 possessed: standing with the back arched and head tilted back, black liquid shadow running down from the eyes, eyes glowing pale white; 14 transforming: jagged black shadow spikes bursting from back and shoulders and swallowing the upper body, two glowing white eyes still visible in the dark; 15 lying collapsed on the floor on the side, limp, eyes closed, drawn horizontally.`,
+Row 2: 6 talking, one hand raised; 7 running away in panic, leaning forward, long stride; 8 running, opposite stride; 9 frozen in terror, knees bent, both hands clutching the head; 10 lifted into the air by an unseen grip, legs dangling, arms flailing.
+Row 3: 11 lifted into the air, legs kicking the other way; 12 feeling sick: hunched, one hand on the forehead, the skin turned ashen grey with two or three thin black veins; 13 possessed: standing with the back arched and head tilted back, two glowing pure white eyes have opened in the face and black liquid runs down from them; 14 transforming: jagged black shadow spikes bursting from back and shoulders and swallowing the upper body, two glowing pure white eyes in the dark; 15 lying collapsed on the floor on the side, limp, drawn horizontally.`,
+  }])),
+  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}_face`, {
+    size: '2880x2160', refs: [`raw:staff_${who}_blank`, 'raw:staff_base'],
+    prompt: `The first attached picture is a sprite sheet of a faceless ${who}. Redraw the same sheet with every pose, position, size, outline and colour unchanged, and add only a minimal face wherever the face is visible. The second picture shows the face style on figure ${who === 'man' ? 3 : 4}.
+${FACES.face}
+In the panic, frozen and lifted poses the mouth is a small open dark dot. Lying collapsed: eyes closed as two short dark lines. Leave the possessed and transforming poses (white eyes) exactly as they are.
+Do not enlarge the heads, do not add folds, highlights or shading.
+${STYLE}
+Each big pixel is about 9 real pixels wide.
+${FLAT}`,
   }])),
   ...Object.fromEntries(Object.entries({
     office: ['괴물', `a colossal hunched giant made of living black shadow, once an overworked office employee. Towering, TALLER THAN WIDE (about 100 pixels wide and 145 tall when prowling), enormous sloped shoulders almost touching the ceiling, very long heavy arms whose knuckles reach the ground, short thick legs, a small head pushed forward between the shoulders with ONE large pale round eye with an icy-blue iris, a torn shirt collar and loose tie. Smoky wisps peel off its back.`],
@@ -92,6 +108,17 @@ Layout: exactly 3 rows and 4 columns with clear empty gaps, nothing crosses into
 Row 1, one burst in four animation frames: 1 small violent pop; 2 huge explosive burst with long uneven spikes; 3 widest spray with whipping arcs and flying droplets; 4 last droplets falling down.
 Row 2, four different wall stains: large torn splashes with long arcs of spray to one side and many long drips running straight down at different lengths.
 Row 3, four floor pieces seen from the side as very flat wide shapes: 1 small puddle; 2 wide spreading pool with satellite drops; 3 very wide pool with a dragged smear trailing to the right; 4 scattered drops and two smeared hand prints.`,
+  },
+  lamps: {
+    size: '2880x1440',
+    prompt: `Create a sprite sheet of eight different ceiling light fixtures for a dark side-view office building game, seen perfectly flat from the side, hanging from an invisible ceiling at the top of each cell.
+Housings, cords and brackets are near-black to dark grey (#0c0d11, #1c1f26, #3b4250), very simple shapes. The surface that emits light is ONE flat pure white (#ffffff) area on the underside. NO glow, NO light beams, NO halo: the game engine adds the light.
+${STYLE}
+Each big pixel is about 8 real pixels wide.
+${FLAT}
+Layout: exactly 2 rows and 4 columns with wide empty gaps, nothing crosses into a neighbouring cell.
+Row 1: 1 a plain fluorescent tube fixture, 80 pixels wide and 7 tall; 2 a tiny recessed downlight, 14 pixels wide and 4 tall; 3 a metal dome pendant on a thin cord, dome 34 wide and 16 tall, cord 30 tall; 4 an industrial caged lamp, 26 wide and 14 tall.
+Row 2: 5 a very large shallow round pendant disc on a thin cord, 80 wide and 12 tall, cord 34 tall; 6 a small bare metal cone lamp on a long cord, cone 16 wide and 12 tall, cord 44 tall; 7 a track rail 60 wide with one small cylinder spotlight pointing straight down; 8 an emergency strip light, 40 wide and 6 tall, with one broken end.`,
   },
   fx_shadow: {
     size: '2048x1024', refs: ['raw:m_office.v1'],

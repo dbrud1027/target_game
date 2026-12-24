@@ -22,6 +22,7 @@
   button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
   .grid { display: grid; gap: 12px; }
   .monsters { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .compare { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
   .staff { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .fx { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   figure { margin: 0; background: #4a505c; border-radius: 6px; overflow: hidden; }
@@ -39,12 +40,15 @@
     <div class="row" id="pick-room"><span>층</span></div>
     <div class="row" id="pick-light"><span>전등</span></div>
     <div class="row" id="pick-monster"><span>괴물</span></div>
-    <div class="row" id="pick-staff"><span>직원</span></div>
+    <div class="row" id="pick-face"><span>직원 시안</span></div>
+    <div class="row" id="pick-staff"><span>직원 상태</span></div>
     <div class="row" id="pick-blood"><span>피 색</span></div>
     <div class="row" id="pick-body"><span>사망 자리</span></div>
   </div>
   <h2>괴물 7종</h2><div class="grid monsters" id="monsters"></div>
-  <h2>직원</h2><div class="grid staff" id="staff"></div>
+  <h2>직원 시안 비교</h2><div class="grid compare" id="compare"></div>
+  <h2>직원 A · 얼굴 없음</h2><div class="grid staff" id="staff-blank"></div>
+  <h2>직원 B · 얼굴 있음</h2><div class="grid staff" id="staff-face"></div>
   <h2>파란 핏자국</h2><div class="grid fx" id="blood"></div>
   <h2>그림자 효과</h2><div class="grid fx" id="shadow"></div>
   <h2>배경</h2><div class="grid rooms" id="rooms"></div>
@@ -52,9 +56,9 @@
 <script src="sprites/sprites.js"></script>
 <script src="light.js"></script>
 <script>
-const ROOMS = [ // 방, 이름, 괴물, 설명, 전등 색
-  ['office', '사무실', '야근 거인', '구부정한 거구', [176, 214, 255]], ['meeting', '회의실', '수군대는 무리', '여럿이 뭉친 눈 덩어리', [204, 170, 255]], ['pantry', '탕비실', '끓는 타르', '흉측한 슬라임', [255, 226, 130]],
-  ['server', '서버실', '케이블 거미', '천장에 매달린 다리', [140, 255, 185]], ['lounge', '휴게실', '외눈 날개', '날아다님', [255, 150, 200]], ['archive', '자료실', '목 긴 사서', '꺾인 목과 긴 팔', [255, 190, 118]], ['executive', '임원실', '뿔 난 상사', '세 눈과 배에 난 입', [255, 130, 122]],
+const ROOMS = [ // 방, 이름, 괴물, 설명
+  ['office', '사무실', '야근 거인', '구부정한 거구'], ['meeting', '회의실', '수군대는 무리', '여럿이 뭉친 눈 덩어리'], ['pantry', '탕비실', '끓는 타르', '흉측한 슬라임'],
+  ['server', '서버실', '케이블 거미', '천장에 매달린 다리'], ['lounge', '휴게실', '외눈 날개', '날아다님'], ['archive', '자료실', '목 긴 사서', '꺾인 목과 긴 팔'], ['executive', '임원실', '뿔 난 상사', '세 눈과 배에 난 입'],
 ];
 const MOVES = [['prowl', '배회', ['move1', 'move2'], 2.6], ['attack', '공격', ['move1', 'attack', 'attack'], 2.6], ['charge', '폭주', ['charge'], 2], ['hurt', '피격', ['hurt', 'move1'], 5], ['climb', '계단', ['climb'], 2], ['death', '퇴치', ['death1', 'death2', 'death3', 'death4', '', ''], 5]];
 const POSES = [
@@ -65,7 +69,7 @@ const LIGHTS = [['on', '켜짐'], ['flicker', '깜빡임'], ['off', '정전']];
 const GROUND = 249;
 const BLOODS = [['#00aeff', '네온 블루'], ['#00e5ff', '형광 시안'], ['#1f4bff', '짙은 네온']];
 const images = {};
-const names = [...Object.keys(SPRITES), 'staff_glow', ...ROOMS.flatMap(([r]) => [`room_${r}_glow`, `room_${r}_light`, `m_${r}_glow`])];
+const names = [...Object.keys(SPRITES), 'staff_blank_glow', 'staff_face_glow', 'lamps_glow', ...ROOMS.flatMap(([r]) => [`room_${r}_glow`, `room_${r}_light`, `m_${r}_glow`])];
 const load = (name) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok((images[name] = i)); i.onerror = no; i.src = `sprites/${name}.png`; });
 const at = (list, fps, t) => list[Math.floor(t * fps) % list.length];
 
@@ -79,7 +83,7 @@ function sprite(ctx, sheet, frame, x, y, { flip = false, glow = false } = {}) {
   ctx.restore();
 }
 
-const state = { room: 0, light: 'on', monster: 'prowl', staff: 'mix', blood: '#00aeff', body: 'body', since: 0 };
+const state = { room: 0, light: 'on', monster: 'prowl', staff: 'mix', face: 'blank', blood: '#00aeff', body: 'body', since: 0 };
 function dye() { // 핏자국은 한 가지 색이라 그대로 물들이면 된다
   const c = Object.assign(document.createElement('canvas'), { width: images.fx_raw.width, height: images.fx_raw.height });
   const x = c.getContext('2d');
@@ -102,6 +106,7 @@ const buttons = (id, key, options) => {
 buttons('pick-room', 'room', ROOMS.map(([, name], i) => [i, `${i + 1}F ${name}`]));
 buttons('pick-light', 'light', LIGHTS);
 buttons('pick-monster', 'monster', MOVES.map(([id, name]) => [id, name]));
+buttons('pick-face', 'face', [['blank', 'A 얼굴 없음'], ['face', 'B 얼굴 있음']]);
 buttons('pick-staff', 'staff', [['mix', '평소'], ['run', '도망'], ['freeze', '얼어붙음'], ['sick', '증상'], ['dead', '사망']]);
 buttons('pick-blood', 'blood', BLOODS);
 buttons('pick-body', 'body', [['body', '쓰러진 직원과 자국'], ['stain', '자국만']]);
@@ -109,10 +114,10 @@ buttons('pick-body', 'body', [['body', '쓰러진 직원과 자국'], ['stain', 
 const PEOPLE = [['man', 450, 'work'], ['woman', 528, 'talk'], ['man', 572, 'idle'], ['woman', 660, 'walk'], ['man', 740, 'work']];
 function floor(ctx, index, top, t, active) {
   const at7 = (index + 7) % 7;
-  const [room, , , , tint] = ROOMS[at7];
+  const [room] = ROOMS[at7];
   const people = active ? PEOPLE : PEOPLE.slice(1, 4);
   const life = t - state.since;
-  const actors = [], stains = [];
+  const actors = [], stains = [], crew = `staff_${state.face}`;
   if (active) {
     const [, , list, fps] = MOVES.find(([id]) => id === state.monster);
     const frame = state.monster === 'death' ? at(list, fps, life) : at(list, fps, t);
@@ -125,12 +130,12 @@ function floor(ctx, index, top, t, active) {
     let id = active && state.staff !== 'mix' ? state.staff : pose;
     if (id === 'dead') {
       const step = Math.floor((life - i * 0.3) * 14);
-      if (step < 0) actors.push(['staff', `${who}_freeze`, x, GROUND, {}]);
+      if (step < 0) actors.push([crew, `${who}_freeze`, x, GROUND, {}]);
       else {
         if (step >= 2) stains.push(['fx_blood', `wall${(i % 4) + 1}`, x, GROUND - 22, {}]);
         if (step >= 3) stains.push(['fx_blood', `pool${step < 9 ? 1 : 2 + (i % 2)}`, x, GROUND + 12, {}]);
         if (step < 5) stains.push(['fx_blood', `burst${Math.min(4, step + 1)}`, x, GROUND - 14, {}]);
-        if (state.body === 'body') actors.push(['staff', `${who}_fallen`, x, GROUND + 5, { flip: i % 2 === 1 }]);
+        if (state.body === 'body') actors.push([crew, `${who}_fallen`, x, GROUND + 5, { flip: i % 2 === 1 }]);
       }
       return;
     }
@@ -139,12 +144,12 @@ function floor(ctx, index, top, t, active) {
     let px = x, flip = i % 2 === 1 && id !== 'talk';
     if (id === 'walk') { px += Math.sin(t * 0.8) * 38; flip = Math.cos(t * 0.8) < 0; }
     if (id === 'run') { px = 430 + ((x + t * 110) % 340); flip = false; }
-    actors.push(['staff', `${who}_${at(list, fps, t + i * 0.37)}`, px, GROUND + (i % 3) * 2, { flip }]);
+    actors.push([crew, `${who}_${at(list, fps, t + i * 0.37)}`, px, GROUND + (i % 3) * 2, { flip }]);
   });
   const mode = active ? state.light : 'on';
   const canvas = Light.render({
     room: { base: images[`room_${room}`], glow: images[`room_${room}_glow`], light: images[`room_${room}_light`] },
-    tint, time: t, levels: Light.lamps(mode, t, at7),
+    id: room, time: t, levels: Light.lamps(room, mode, t),
     drawBehind: (c) => stains.forEach((a) => sprite(c, ...a)),
     drawActors: (c) => actors.forEach((a) => sprite(c, ...a)),
     drawGlow: (c) => actors.forEach(([sheet, frame, x, y, o]) => images[`${sheet}_glow`] && sprite(c, sheet, frame, x, y, { ...o, glow: true })),
@@ -178,7 +183,8 @@ function card(parent, w, h, scale, title, note, draw) {
 Promise.all(names.map(load)).then(() => {
   images.fx_raw = images.fx_blood;
   dye();
-  for (const [index, [room, place, name, note, tint]] of ROOMS.entries()) {
+  Light.setup(images.lamps, images.lamps_glow, SPRITES.lamps);
+  for (const [room, place, name, note] of ROOMS) {
     const s = SPRITES[`m_${room}`];
     card('monsters', s.w, 246, 0.95, name, `${place} · ${note}`, (x, t) => {
       const [, , list, fps] = MOVES[Math.floor(t / 2.4) % 5];
@@ -186,10 +192,14 @@ Promise.all(names.map(load)).then(() => {
     });
     card('rooms', 810, 270, 1, place, '', (x, t) => x.drawImage(Light.render({
       room: { base: images[`room_${room}`], glow: images[`room_${room}_glow`], light: images[`room_${room}_light`] },
-      tint, time: t, levels: Light.lamps('on', t, index), drawActors() {},
+      id: room, time: t, levels: Light.lamps(room, 'on', t), drawActors() {},
     }), 0, 0));
   }
-  for (const [id, name, list, fps] of POSES) card('staff', 134, 90, 2, name, '', (x, t) => { sprite(x, 'staff', `man_${at(list, fps, t)}`, 34, 88); sprite(x, 'staff', `woman_${at(list, fps, t)}`, 101, 88); });
+  for (const [kind, label] of [['blank', 'A 얼굴 없음'], ['face', 'B 얼굴 있음']]) {
+    const crew = `staff_${kind}`;
+    card('compare', 124, 84, 5, label, '', (x) => { sprite(x, crew, 'man_idle', 36, 80); sprite(x, crew, 'woman_idle', 90, 80); });
+    for (const [, name, list, fps] of POSES) card(`staff-${kind}`, 134, 90, 2, name, '', (x, t) => { sprite(x, crew, `man_${at(list, fps, t)}`, 34, 88); sprite(x, crew, `woman_${at(list, fps, t)}`, 101, 88); });
+  }
   const blood = SPRITES.fx_blood;
   card('blood', blood.w, blood.h, 1.8, '터지는 순간', '', (x, t) => { const k = Math.floor(t * 9) % 16; if (k > 1) sprite(x, 'fx_blood', 'wall1', blood.x, blood.h); if (k < 4) sprite(x, 'fx_blood', `burst${k + 1}`, blood.x, blood.h - 10); });
   for (const [kind, label] of [['wall', '벽 자국'], ['pool', '바닥']]) for (let i = 1; i <= 4; i++) card('blood', blood.w, blood.h, 1.8, `${label} ${i}`, '', (x) => sprite(x, 'fx_blood', `${kind}${i}`, blood.x, blood.h));
