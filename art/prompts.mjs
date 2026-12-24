@@ -6,33 +6,39 @@ No text, no letters, no numbers, no labels, no watermark, no frame, no grid line
 
 const FLAT = 'Background: one perfectly flat solid magenta (#FF00FF) fill everywhere, with no floor, no cast shadow and no scenery. Never use magenta or pink inside the characters.';
 
-const STAFF = `Two standard, unremarkable young office workers, drawn as small slightly chibi pixel figures about 35 pixels tall (head about one third of the height), seen in three-quarter side view facing RIGHT:
-MAN: short neat black hair, simple small black dot eyes, pale skin, charcoal-grey business suit jacket and trousers, white shirt, thin dark slate-blue tie, black shoes.
-WOMAN: straight black bob hair to the shoulders, simple small black dot eyes, pale skin, charcoal-grey business suit jacket with knee-length pencil skirt, white blouse, bare pale lower legs, black low heels.
-Suits must be mid charcoal grey (around #4a4f5a with a lighter edge tone), clearly lighter than black hair, so they stay readable on dark backgrounds. Plain and generic, nobody stands out.`;
+const STAFF = `Two standard young office workers, elegant and good-looking in a quiet, melancholic way, drawn as slim pixel figures exactly 72 pixels tall, seen in three-quarter view facing RIGHT.
+PROPORTIONS ARE CRITICAL: 3.6 heads tall. The head including hair is only 19 pixels tall and 18 pixels wide; narrow neck, slim shoulders, long legs that take up almost half of the height. NOT chibi, no big head.
+FACE: refined and attractive, clearly readable: a slender tapered jaw, two clear dark eyes (each 3 pixels wide and 3-4 pixels tall, flat matte black irises that are completely dull: NO catch-light, NO sparkle, NO white or pale pixel inside the dark part, only a thin pale grey sliver of eye-white beside the iris), thin dark eyebrows, a one-pixel nose shade, a small calm mouth in a muted rose-grey tone, a soft shadow under the fringe. The features must have strong contrast against the skin, never washed out.
+SKIN: very pale, cool, almost porcelain (#efe6e4, shade #c9bcc0), slightly tired.
+HAIR: pure black with one subtle blue-black highlight tone. BOTH have a full fringe (bangs) hanging down over the forehead to just above the eyes.
+MAN: short neat black hair with a soft fringe, slim very dark suit, white shirt, narrow black tie, black shoes.
+WOMAN: straight black hair tied back in a sleek PONYTAIL at the back of the head, hanging down to the shoulder blades, clearly visible behind the neck as its own shape; full fringe over the forehead and one short strand beside the ear, no other loose hair, slim very dark suit jacket and knee-length pencil skirt, white blouse, sheer dark stockings, black low heels.
+SUITS: nearly black charcoal (#15181f main, #232834 lit planes, #343b4a thin lit edges), much darker than mid grey, with just enough tone steps to read lapels, sleeves and folds.
+Plain and generic office people, nobody stands out.`;
 
 export const PROMPTS = {
-  staff_a: {
-    size: '1536x1024', refs: ['직원'],
-    prompt: `Create a sprite sheet of game characters.
+  staff_base: {
+    size: '1536x1024', refs: ['raw:staff_base.v1'],
+    prompt: `Create the master character design for a game: the man on the left and the woman on the right, each standing still, full body.
+The attached picture is the approved version. Keep both characters, their faces, suits, proportions, pose and pixel density. Change only two things: remove every catch-light from the eyes of both, and give the woman a ponytail instead of loose hair (keep her fringe).
 ${STAFF}
 ${STYLE}
-${FLAT}
-Layout: exactly 2 rows and 6 columns, evenly spaced, all figures the same scale, feet on the same line within a row, wide empty gaps so nothing touches. Top row is the man, bottom row is the woman, with the same six poses in both rows:
-1 standing idle; 2 walking, right leg forward; 3 walking, left leg forward; 4 working, both forearms raised in front typing; 5 talking with one hand raised and mouth slightly open; 6 running away in panic, leaning forward, mouth open, arms up.`,
+Each big pixel is about 12 real pixels wide, so each figure is about 860 real pixels tall. Only two figures, large, wide gap between them, nothing else.
+${FLAT}`,
   },
-  staff_b: {
-    size: '2176x1024', refs: ['raw:staff_a', '직원'],
-    prompt: `Create a second sprite sheet for exactly the same two characters as in the first attached picture: same faces, hair, suits, colours, proportions, figure height and pixel size.
+  ...Object.fromEntries(['man', 'woman'].map((who) => [`staff_${who}`, {
+    size: '2880x2160', refs: ['raw:staff_base'],
+    prompt: `Create a sprite sheet of ONE character: the ${who.toUpperCase()} from the attached master design. Keep exactly the same face, dull eyes without any catch-light, fringe, hairstyle, suit, colours, slim 3.6-heads proportions and pixel density in every pose. Do not make the head bigger.
 ${STAFF}
 ${STYLE}
+Each big pixel is about 9 real pixels wide; a standing figure is about 650 real pixels tall. Keep the face as detailed and beautiful as in the master design in every pose.
 ${FLAT}
-Layout: exactly 2 rows and 8 columns, evenly spaced, all figures the same scale, wide empty gaps so nothing touches. Top row is the man, bottom row is the woman, same eight poses in both rows:
-1 running in panic, opposite stride of the running pose in the first picture; 2 typing with one hand lifted higher; 3 frozen in terror, crouching slightly, both hands clutching the head;
-4 lifted into the air by an unseen grip around the chest, legs dangling and kicking; 5 the same, legs kicking the other way, arms flailing;
-6 feeling sick: hunched, one hand on the forehead, skin turned ashen grey, a few black veins on neck and cheek; 7 possessed: back arched in a convulsion, black shadow liquid running from eyes and mouth, both eyes glowing icy blue-white;
-8 transforming: the body half swallowed by jagged black shadow spikes bursting from the back and shoulders, only the glowing eyes and part of the suit still visible.`,
-  },
+Layout: exactly 3 rows and 5 columns, evenly spaced, the same scale everywhere, wide empty gaps so nothing touches or is cropped. Facing right. Poses, left to right, top to bottom:
+In the terrified poses the eyes are wide open: a clear eye-white with a tiny black pupil, framed above and below by a dark line so they stand out from the pale skin.
+Row 1: 1 standing idle, arms relaxed; 2 walking, right leg forward; 3 walking, left leg forward; 4 typing, both forearms raised in front; 5 typing, one hand lifted slightly higher.
+Row 2: 6 talking, one hand raised, mouth slightly open; 7 running away in panic, leaning forward, long stride, mouth open; 8 running, opposite stride; 9 frozen in terror, knees bent, both hands clutching the head, eyes wide; 10 lifted into the air by an unseen grip, legs dangling, arms flailing.
+Row 3: 11 lifted into the air, legs kicking the other way; 12 feeling sick: hunched, one hand on the forehead, ashen grey skin, dark circles under the eyes, a few black veins on neck and cheek; 13 possessed: standing with the back arched and head tilted back, black liquid shadow running down from the eyes, eyes glowing pale white; 14 transforming: jagged black shadow spikes bursting from back and shoulders and swallowing the upper body, two glowing white eyes still visible in the dark; 15 lying collapsed on the floor on the side, limp, eyes closed, drawn horizontally.`,
+  }])),
   ...Object.fromEntries(Object.entries({
     office: ['괴물', `a colossal hunched giant made of living black shadow, once an overworked office employee. Towering, TALLER THAN WIDE (about 100 pixels wide and 145 tall when prowling), enormous sloped shoulders almost touching the ceiling, very long heavy arms whose knuckles reach the ground, short thick legs, a small head pushed forward between the shoulders with ONE large pale round eye with an icy-blue iris, a torn shirt collar and loose tie. Smoky wisps peel off its back.`],
     meeting: ['괴물', `a towering column of many fused shadow people, like a whole meeting that melted together. A dozen round pale eyes of different sizes with blue irises stare from all over it, several thin whispering mouths, many long thin hands sticking out of the mass; it shuffles on a skirt of hands. The largest eye sits in a lump-like head at the very top.`],
@@ -55,34 +61,37 @@ Layout: exactly 2 rows and 3 columns, evenly spaced, the same monster at the sam
 4 charging a devastating blast: limbs raised to the ceiling, body opened up, eyes wide; 5 hit by a bullet: recoiling backwards, eyes squeezed half shut; 6 climbing a narrow shaft: the whole body squeezed into a narrow vertical shape at most 48 big pixels wide, limbs reaching straight up.`,
   }])),
   ...Object.fromEntries(Object.entries({
-    office: `open-plan OFFICE: a row of four plain desks with monitors (two switched on), office chairs, paper stacks, low partition panels, a wall clock, a tall window strip showing a dim city night, a potted plant. Accent light: cold blue monitors.`,
-    meeting: `MEETING ROOM: one very long conference table with a row of high-backed chairs, laptops and water glasses, a big projector screen on the wall showing a plain glowing pale-blue chart with bars, a ceiling projector, a whiteboard with scribbled diagrams, a flip chart stand. Accent light: blue projector light.`,
-    pantry: `office PANTRY / small kitchen: a kitchen counter with sink, tap and kettle, plain flat-coloured wall cupboards above it, a coffee machine, a microwave with a small glowing green display, one big two-door fridge whose LIGHT GREY body stands out clearly from the darker wall, its door slightly ajar with a narrow strip of sickly green light spilling onto the floor, mugs on a shelf, a water cooler, a pinboard with blank notes, two small round tables with stools and forgotten cups. Clean flat surfaces without stains. Accent light: sickly green.`,
-    server: `SERVER ROOM: rows of tall black server racks with many tiny green and teal status lights, thick bundles of cables hanging from overhead cable trays, a cooling unit with a grille, a small service trolley with a laptop, raised floor tiles. Accent light: acid green.`,
-    lounge: `staff LOUNGE: two low sofas with a coffee table, a glowing vending machine full of cans, a wall television showing blue-grey static, a floor lamp, a tall bookshelf with few objects, a big potted plant, a dartboard. Accent light: teal.`,
-    archive: `ARCHIVE / records room: a row of tall shelves packed with grey binders and cardboard boxes, a rolling library ladder, stacks of paper on the floor, a filing cabinet with one open drawer, a small reading desk with a glowing green banker's lamp. Accent light: green lamp.`,
-    executive: `EXECUTIVE OFFICE: a massive desk with a tall leather chair and a small green desk lamp, a floor-to-ceiling window with a huge cold blue moon over the city, a large framed painting of a faceless man, a trophy cabinet, a leather armchair, a long rug. Accent light: cold blue moonlight.`,
-  }).map(([id, room]) => [`room_${id}`, {
-    size: '3840x1280', refs: ['raw:room_office.v1', '배경'],
-    prompt: `Create one wide interior background for a side-scrolling game: a single storey of an office tower cut open like a dollhouse, seen perfectly flat from the side (orthographic, no perspective).
-The first attached picture is the structural template of this building. Keep the same camera, the same left stairwell shaft with its dividing wall, the same ceiling slab, four ceiling lamps in the same places, the same floor slab and the same grey palette. But use pixels HALF the size of the template and therefore twice the detail.
-ROOM (at night, nobody is here): ${room}
-It must be obvious at first glance which kind of room this is. A person in this room is one fifth of the picture height; scale the furniture to that. Furniture stands on the floor slab; keep the middle band of the wall calm so that characters standing in front stay readable.
-Colour: greys from mid grey to black only (wall around #3a3f47, furniture darker or slightly lighter than the wall). The ONLY saturated colour is the accent light. Pools of light on wall and floor as 2-3 hard-edged tone steps.
+    office: ['cold BLUE (#3f9bff, hot core #d6ecff)', `open-plan OFFICE: a row of four desks with SIX glowing monitors in total (some showing plain blue bars), office chairs, paper stacks, low partition panels, blinking router lights, a printer with a small lit panel, a wall clock, a tall window strip with a black skyline and many tiny lit blue windows, a potted plant.`],
+    meeting: ['VIOLET (#8a4dff, hot core #e6d6ff)', `MEETING ROOM: one very long black conference table with high-backed chairs, four open laptops with glowing violet screens, a huge projector screen on the wall glowing violet with a plain bar chart, a ceiling projector with a bright lens, thin violet light strips along the wall panels, a whiteboard with scribbled diagrams, a flip chart stand.`],
+    pantry: ['sickly YELLOW (#ffd84a, hot core #fff6c8)', `office PANTRY / small kitchen: a counter with sink, tap and kettle, wall cupboards with yellow light strips underneath, a coffee machine with lit buttons, a microwave glowing yellow from inside, one big two-door fridge standing half open with bright yellow light inside and visible shelves, a glass-door drinks cabinet lit from inside, a water cooler, a pendant bulb, two small round tables with stools and forgotten cups.`],
+    server: ['acid GREEN (#2dff7a, hot core #d8ffe4)', `SERVER ROOM: rows of tall pitch-black server racks densely covered with hundreds of tiny glowing green status lights in columns, a wall monitor with a green waveform, thick cable bundles hanging from overhead trays, some cables glowing green, a cooling unit with a spinning fan grille and green lamp, a service trolley with a glowing laptop, glowing green slits between the raised floor tiles.`],
+    lounge: ['neon PINK-MAGENTA (#ff3fa0, hot core #ffd9ec)', `staff LOUNGE at night: two low black sofas with a coffee table, a big vending machine glowing neon pink full of cans, a retro arcade cabinet with a glowing pink screen, a large abstract neon tube sign on the wall shaped like a crescent and a wavy line (no letters), a television with static, a floor lamp with a pink shade, a big potted plant, a dartboard.`],
+    archive: ['old AMBER-ORANGE (#ff9430, hot core #ffe6c0)', `ARCHIVE / records room: a row of tall black shelves packed with binders and cardboard boxes, a rolling library ladder, stacks of paper on the floor, a filing cabinet with one open drawer, three hanging bare amber bulbs on long wires, an oil lantern on a shelf, a small reading desk with a bright amber lamp and an open book, a small round window with an orange night sky.`],
+    executive: ['blood RED (#ff2438, hot core #ffd0cc)', `EXECUTIVE OFFICE: a massive black desk with a tall leather chair and a small red desk lamp, a floor-to-ceiling window with a gigantic blood-red moon over a black skyline with tiny red windows, a large framed painting of a faceless man with a picture light, a trophy cabinet lit red from inside, a leather armchair, an aquarium glowing deep red with fish silhouettes, a long rug.`],
+  }).map(([id, [hue, room]]) => [`room_${id}`, {
+    size: '3840x1280', refs: [`raw:room_${id}.v1`, '배경'],
+    prompt: `Redraw one wide interior background for a side-scrolling horror game: a single storey of an office tower cut open like a dollhouse, seen perfectly flat from the side (orthographic, no perspective).
+The first attached picture shows the current version. Keep its camera, the left stairwell shaft with its dividing wall, the ceiling slab, the four ceiling lamps in exactly the same places, the floor slab and the furniture scale. Everything else gets a much stronger, more dramatic look.
+ROOM (nobody is here): ${room}
+It must be obvious at first glance which kind of room this is. A person in this room is a bit more than a quarter of the picture height.
+CONTRAST IS CRITICAL: deep true blacks (#040507) for furniture bodies, shadows and gaps; a dark plain wall (#2a2e37); crisp light grey to white highlights (#aab0b8, #e8e8e4) along the top edges of furniture and on small objects. No washed-out, foggy middle greys.
+COLOUR IDENTITY: this room belongs to one single hue: ${hue}. MANY glowing things in that saturated hue, each with an almost white-hot core. The four ceiling lamps are thin bright tubes in the pale version of the hue. Apart from this hue only neutral black, grey and white.
+DO NOT paint light cones, halos, light pools, beams or glow on walls, floor or furniture. The game engine adds real light later. Only the glowing objects themselves are bright.
 No people, no creatures.
 ${STYLE}
-The whole picture must read as a grid of 540 x 180 big pixels, each exactly about 7 real pixels wide. Fine, dense, detailed pixel art, not coarse blocks.`,
+The whole picture must read as a grid of 540 x 180 big pixels, each about 7 real pixels wide. Fine, dense, detailed pixel art, not coarse blocks.`,
   }])),
   fx_blood: {
-    size: '2048x1024', refs: ['raw:staff_a'],
-    prompt: `Create a sprite sheet of stylised splatter effects for a conceptual game: glowing neon ELECTRIC BLUE paint-like liquid, as if a balloon of it burst against a wall.
-Colours only: vivid neon blue #00a8ff as the main tone, deep blue #0046ff and #0a1f8f as darker tones, #7fe9ff and #e0fcff as small hot highlights.
-${STYLE}
+    size: '3072x2304',
+    prompt: `Create a sprite sheet of brutal, stylised neon ink splatter for a dark mystery game, in the spirit of pop-art crime scenes where the liquid is one impossible flat neon colour yet still feels violent and shocking.
+ONE SINGLE FLAT COLOUR ONLY: pure neon blue #00AEFF. No second tone, no highlight, no shading, no outline: every shape is a solid flat silhouette.
+Shapes must feel heavy, wet and violent: thick torn splashes, long whipping arcs of spray, dense clusters of droplets, streaks that run far down the wall, pools that spread. Sharp, irregular, asymmetric. Not cute, not star-shaped, not like paintballs or flowers.
+Authentic low-resolution pixel art on one consistent grid, each big pixel about 7 real pixels wide, hard square edges, no anti-aliasing, no blur. No text.
 ${FLAT}
-Use the same pixel size as the attached picture.
-Layout: exactly 2 rows and 4 columns with clear gaps.
-Top row, one burst animation in four frames: 1 small dense bright star-shaped pop; 2 big explosive burst with radiating spikes and flying droplets; 3 widest spread, droplets far out, centre thinning; 4 droplets falling and dripping.
-Bottom row, four different final stains that stay behind: each is a wide radial wall splatter with long uneven spikes, scattered drops and a few drips running down, above a flat puddle on the floor line at the bottom. All four clearly different in silhouette.`,
+Layout: exactly 3 rows and 4 columns with clear empty gaps, nothing crosses into a neighbouring cell.
+Row 1, one burst in four animation frames: 1 small violent pop; 2 huge explosive burst with long uneven spikes; 3 widest spray with whipping arcs and flying droplets; 4 last droplets falling down.
+Row 2, four different wall stains: large torn splashes with long arcs of spray to one side and many long drips running straight down at different lengths.
+Row 3, four floor pieces seen from the side as very flat wide shapes: 1 small puddle; 2 wide spreading pool with satellite drops; 3 very wide pool with a dragged smear trailing to the right; 4 scattered drops and two smeared hand prints.`,
   },
   fx_shadow: {
     size: '2048x1024', refs: ['raw:m_office.v1'],

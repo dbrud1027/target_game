@@ -2,6 +2,59 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 20:44 · 디자인 시안 2차: 직원(3~4등신, 포니테일, 안광 제거), 단색 핏자국, 방마다 색이 다른 배경 7곳, 라이트 기능
+
+- 기획자 피드백 반영. 괴물은 승인된 모습 그대로 두고 도트만 1.5배 촘촘하게 다시 변환. 게임에는 아직 적용하지 않음
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 추가: `art/light.js`
+  - 수정: `art/pixelize.py`
+  - 수정: `art/preview.html`
+  - 수정: `art/prompts.mjs`
+  - 수정: `art/sprites/city.png`
+  - 수정: `art/sprites/fx_blood.png`
+  - 수정: `art/sprites/fx_shadow.png`
+  - 수정: `art/sprites/m_archive.png`
+  - 수정: `art/sprites/m_archive_glow.png`
+  - 수정: `art/sprites/m_executive.png`
+  - 수정: `art/sprites/m_executive_glow.png`
+  - 수정: `art/sprites/m_lounge.png`
+  - 수정: `art/sprites/m_lounge_glow.png`
+  - 수정: `art/sprites/m_meeting.png`
+  - 수정: `art/sprites/m_meeting_glow.png`
+  - 수정: `art/sprites/m_office.png`
+  - 수정: `art/sprites/m_office_glow.png`
+  - 수정: `art/sprites/m_pantry.png`
+  - 수정: `art/sprites/m_pantry_glow.png`
+  - 수정: `art/sprites/m_server.png`
+  - 수정: `art/sprites/m_server_glow.png`
+  - 수정: `art/sprites/room_archive.png`
+  - 수정: `art/sprites/room_archive_glow.png`
+  - 추가: `art/sprites/room_archive_light.png`
+  - 수정: `art/sprites/room_executive.png`
+  - 수정: `art/sprites/room_executive_glow.png`
+  - 추가: `art/sprites/room_executive_light.png`
+  - 수정: `art/sprites/room_lounge.png`
+  - 수정: `art/sprites/room_lounge_glow.png`
+  - 추가: `art/sprites/room_lounge_light.png`
+  - 수정: `art/sprites/room_meeting.png`
+  - 수정: `art/sprites/room_meeting_glow.png`
+  - 추가: `art/sprites/room_meeting_light.png`
+  - 수정: `art/sprites/room_office.png`
+  - 수정: `art/sprites/room_office_glow.png`
+  - 추가: `art/sprites/room_office_light.png`
+  - 수정: `art/sprites/room_pantry.png`
+  - 수정: `art/sprites/room_pantry_glow.png`
+  - 추가: `art/sprites/room_pantry_light.png`
+  - 수정: `art/sprites/room_server.png`
+  - 수정: `art/sprites/room_server_glow.png`
+  - 추가: `art/sprites/room_server_light.png`
+  - 수정: `art/sprites/shutter.png`
+  - 수정: `art/sprites/sprites.js`
+  - 수정: `art/sprites/staff.png`
+  - 수정: `art/sprites/staff_glow.png`
+
 ## 2026-12-24 20:23 · 시안 페이지를 앱 안에서 여는 설정 추가
 
 - 파일

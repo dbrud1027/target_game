@@ -2,6 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>야근 저격수 디자인 시안</title>
 <style>
   :root { color-scheme: dark; --bg: #0b0d12; --panel: #161a22; --line: #2a303c; --ink: #e6e5df; --dim: #949aa4; --on: #7fbcf5; }
@@ -21,24 +22,26 @@
   button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
   .grid { display: grid; gap: 12px; }
   .monsters { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
-  .staff { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-  .fx { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  figure { margin: 0; background: #3b4250; border-radius: 6px; overflow: hidden; }
+  .staff { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .fx { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  figure { margin: 0; background: #4a505c; border-radius: 6px; overflow: hidden; }
   figure canvas { margin: 0 auto; }
   figcaption { background: var(--panel); padding: 6px 10px; font-size: 13px; }
   figcaption small { color: var(--dim); display: block; }
   .rooms { grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); }
-  .rooms img { width: 100%; }
+  .rooms canvas { width: 100% !important; }
   @media (max-width: 620px) { .rooms { grid-template-columns: 1fr; } }
 </style>
 <main>
   <h1>야근 저격수 디자인 시안</h1>
-  <canvas id="stage" width="640" height="360"></canvas>
+  <canvas id="stage" width="960" height="540"></canvas>
   <div class="controls">
     <div class="row" id="pick-room"><span>층</span></div>
     <div class="row" id="pick-light"><span>전등</span></div>
     <div class="row" id="pick-monster"><span>괴물</span></div>
     <div class="row" id="pick-staff"><span>직원</span></div>
+    <div class="row" id="pick-blood"><span>피 색</span></div>
+    <div class="row" id="pick-body"><span>사망 자리</span></div>
   </div>
   <h2>괴물 7종</h2><div class="grid monsters" id="monsters"></div>
   <h2>직원</h2><div class="grid staff" id="staff"></div>
@@ -47,20 +50,22 @@
   <h2>배경</h2><div class="grid rooms" id="rooms"></div>
 </main>
 <script src="sprites/sprites.js"></script>
+<script src="light.js"></script>
 <script>
-const ROOMS = [
-  ['office', '사무실', '야근 거인', '구부정한 거구'], ['meeting', '회의실', '수군대는 무리', '여럿이 뭉친 눈 덩어리'], ['pantry', '탕비실', '끓는 타르', '흉측한 슬라임'],
-  ['server', '서버실', '케이블 거미', '천장에 매달린 다리'], ['lounge', '휴게실', '외눈 날개', '날아다님'], ['archive', '자료실', '목 긴 사서', '꺾인 목과 긴 팔'], ['executive', '임원실', '뿔 난 상사', '세 눈과 배에 난 입'],
+const ROOMS = [ // 방, 이름, 괴물, 설명, 전등 색
+  ['office', '사무실', '야근 거인', '구부정한 거구', [176, 214, 255]], ['meeting', '회의실', '수군대는 무리', '여럿이 뭉친 눈 덩어리', [204, 170, 255]], ['pantry', '탕비실', '끓는 타르', '흉측한 슬라임', [255, 226, 130]],
+  ['server', '서버실', '케이블 거미', '천장에 매달린 다리', [140, 255, 185]], ['lounge', '휴게실', '외눈 날개', '날아다님', [255, 150, 200]], ['archive', '자료실', '목 긴 사서', '꺾인 목과 긴 팔', [255, 190, 118]], ['executive', '임원실', '뿔 난 상사', '세 눈과 배에 난 입', [255, 130, 122]],
 ];
 const MOVES = [['prowl', '배회', ['move1', 'move2'], 2.6], ['attack', '공격', ['move1', 'attack', 'attack'], 2.6], ['charge', '폭주', ['charge'], 2], ['hurt', '피격', ['hurt', 'move1'], 5], ['climb', '계단', ['climb'], 2], ['death', '퇴치', ['death1', 'death2', 'death3', 'death4', '', ''], 5]];
 const POSES = [
   ['idle', '대기', ['idle'], 1], ['walk', '걷기', ['walk1', 'idle', 'walk2', 'idle'], 6], ['work', '업무', ['work1', 'work2'], 5], ['talk', '대화', ['talk', 'idle'], 2], ['run', '도망', ['run1', 'run2'], 8],
-  ['freeze', '얼어붙음', ['freeze'], 1], ['grab', '붙잡힘', ['grab1', 'grab2'], 6], ['sick', '증상 1', ['sick'], 1], ['convulse', '증상 2', ['convulse', 'sick'], 6], ['transform', '괴물화', ['convulse', 'transform', 'transform'], 3],
+  ['freeze', '얼어붙음', ['freeze'], 1], ['fallen', '쓰러짐', ['fallen'], 1], ['grab', '붙잡힘', ['grab1', 'grab2'], 6], ['sick', '증상 1', ['sick'], 1], ['convulse', '증상 2', ['convulse', 'sick'], 6], ['transform', '괴물화', ['convulse', 'transform', 'transform'], 3],
 ];
 const LIGHTS = [['on', '켜짐'], ['flicker', '깜빡임'], ['off', '정전']];
-const GROUND = 166;
+const GROUND = 249;
+const BLOODS = [['#00aeff', '네온 블루'], ['#00e5ff', '형광 시안'], ['#1f4bff', '짙은 네온']];
 const images = {};
-const names = [...Object.keys(SPRITES), 'staff_glow', ...ROOMS.flatMap(([r]) => [`room_${r}_glow`, `m_${r}_glow`])];
+const names = [...Object.keys(SPRITES), 'staff_glow', ...ROOMS.flatMap(([r]) => [`room_${r}_glow`, `room_${r}_light`, `m_${r}_glow`])];
 const load = (name) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok((images[name] = i)); i.onerror = no; i.src = `sprites/${name}.png`; });
 const at = (list, fps, t) => list[Math.floor(t * fps) % list.length];
 
@@ -74,12 +79,21 @@ function sprite(ctx, sheet, frame, x, y, { flip = false, glow = false } = {}) {
   ctx.restore();
 }
 
-const state = { room: 0, light: 'on', monster: 'prowl', staff: 'mix', since: 0 };
+const state = { room: 0, light: 'on', monster: 'prowl', staff: 'mix', blood: '#00aeff', body: 'body', since: 0 };
+function dye() { // 핏자국은 한 가지 색이라 그대로 물들이면 된다
+  const c = Object.assign(document.createElement('canvas'), { width: images.fx_raw.width, height: images.fx_raw.height });
+  const x = c.getContext('2d');
+  x.drawImage(images.fx_raw, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = state.blood;
+  x.fillRect(0, 0, c.width, c.height);
+  images.fx_blood = c;
+}
 const buttons = (id, key, options) => {
   for (const [value, label] of options) {
     const b = document.createElement('button');
     b.textContent = label;
-    b.onclick = () => { state[key] = value; state.since = performance.now() / 1000; paint(); };
+    b.onclick = () => { state[key] = value; if (key === 'blood') dye(); state.since = performance.now() / 1000; paint(); };
     const paint = () => document.getElementById(id).querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', options[i][0] === state[key]));
     document.getElementById(id).append(b);
     paint();
@@ -89,65 +103,63 @@ buttons('pick-room', 'room', ROOMS.map(([, name], i) => [i, `${i + 1}F ${name}`]
 buttons('pick-light', 'light', LIGHTS);
 buttons('pick-monster', 'monster', MOVES.map(([id, name]) => [id, name]));
 buttons('pick-staff', 'staff', [['mix', '평소'], ['run', '도망'], ['freeze', '얼어붙음'], ['sick', '증상'], ['dead', '사망']]);
+buttons('pick-blood', 'blood', BLOODS);
+buttons('pick-body', 'body', [['body', '쓰러진 직원과 자국'], ['stain', '자국만']]);
 
-const PEOPLE = [['man', 300, 'work'], ['woman', 352, 'talk'], ['man', 382, 'idle'], ['woman', 440, 'walk'], ['man', 492, 'work']];
+const PEOPLE = [['man', 450, 'work'], ['woman', 528, 'talk'], ['man', 572, 'idle'], ['woman', 660, 'walk'], ['man', 740, 'work']];
 function floor(ctx, index, top, t, active) {
-  const [room] = ROOMS[(index + 7) % 7];
-  ctx.save();
-  ctx.translate(50, top);
-  ctx.drawImage(images[`room_${room}`], 0, 0);
+  const at7 = (index + 7) % 7;
+  const [room, , , , tint] = ROOMS[at7];
   const people = active ? PEOPLE : PEOPLE.slice(1, 4);
   const life = t - state.since;
-  const actors = [];
+  const actors = [], stains = [];
   if (active) {
     const [, , list, fps] = MOVES.find(([id]) => id === state.monster);
     const frame = state.monster === 'death' ? at(list, fps, life) : at(list, fps, t);
     const climb = state.monster === 'climb';
-    const x = climb ? 26 : 165 + (state.monster === 'prowl' ? Math.sin(t * 0.5) * 34 : 0);
-    const hover = room === 'lounge' ? 7 + Math.sin(t * 2.4) * 4 : 0;
-    actors.push([frame.startsWith('death') ? 'fx_shadow' : `m_${room}`, frame, x, GROUND - hover - (climb ? 26 : 0), { flip: state.monster === 'prowl' && Math.cos(t * 0.5) < 0 }]);
+    const x = climb ? 39 : 248 + (state.monster === 'prowl' ? Math.sin(t * 0.5) * 50 : 0);
+    const hover = room === 'lounge' ? 10 + Math.sin(t * 2.4) * 6 : 0;
+    actors.push([frame.startsWith('death') ? 'fx_shadow' : `m_${room}`, frame, x, GROUND - hover - (climb ? 39 : 0), { flip: state.monster === 'prowl' && Math.cos(t * 0.5) < 0 }]);
   }
   people.forEach(([who, x, pose], i) => {
     let id = active && state.staff !== 'mix' ? state.staff : pose;
     if (id === 'dead') {
-      const step = Math.floor((life - i * 0.25) * 12);
-      const cx = x, stain = `stain${(i % 4) + 1}`;
-      if (step >= 1) actors.push(['fx_blood', stain, cx, GROUND + 3, {}]);
-      if (step < 0) actors.push(['staff', `${who}_freeze`, cx, GROUND, {}]);
-      else if (step < 4) actors.push(['fx_blood', `burst${step + 1}`, cx, GROUND - 8, {}]);
+      const step = Math.floor((life - i * 0.3) * 14);
+      if (step < 0) actors.push(['staff', `${who}_freeze`, x, GROUND, {}]);
+      else {
+        if (step >= 2) stains.push(['fx_blood', `wall${(i % 4) + 1}`, x, GROUND - 22, {}]);
+        if (step >= 3) stains.push(['fx_blood', `pool${step < 9 ? 1 : 2 + (i % 2)}`, x, GROUND + 12, {}]);
+        if (step < 5) stains.push(['fx_blood', `burst${Math.min(4, step + 1)}`, x, GROUND - 14, {}]);
+        if (state.body === 'body') actors.push(['staff', `${who}_fallen`, x, GROUND + 5, { flip: i % 2 === 1 }]);
+      }
       return;
     }
-    if (id === 'sick') id = ['sick', 'convulse', 'transform'][Math.min(2, Math.floor((life + i * 0.7) / 1.6) % 4)] ?? 'transform';
+    if (id === 'sick') id = ['sick', 'convulse', 'transform'][Math.min(2, Math.floor((life + i * 0.7) / 1.6) % 4)];
     const [, , list, fps] = POSES.find(([p]) => p === id);
     let px = x, flip = i % 2 === 1 && id !== 'talk';
-    if (id === 'walk') { px += Math.sin(t * 0.8) * 26; flip = Math.cos(t * 0.8) < 0; }
-    if (id === 'run') { px = 290 + ((x + t * 70) % 230); flip = false; }
-    actors.push(['staff', `${who}_${at(list, fps, t + i * 0.37)}`, px, GROUND + (i % 3), { flip }]);
+    if (id === 'walk') { px += Math.sin(t * 0.8) * 38; flip = Math.cos(t * 0.8) < 0; }
+    if (id === 'run') { px = 430 + ((x + t * 110) % 340); flip = false; }
+    actors.push(['staff', `${who}_${at(list, fps, t + i * 0.37)}`, px, GROUND + (i % 3) * 2, { flip }]);
   });
-  for (const a of actors) sprite(ctx, ...a);
-  let bright = 1;
-  if (active && state.light === 'off') bright = 0.12;
-  if (active && state.light === 'flicker') bright = [1, 0.25, 0.9, 0.2, 1, 1, 1, 1, 1, 1, 1, 1][Math.floor(t * 9) % 12];
-  if (bright < 1) {
-    ctx.fillStyle = `rgb(3 4 8 / ${(1 - bright) * 0.9})`;
-    ctx.fillRect(0, 0, 540, 180);
-    ctx.drawImage(images[`room_${room}_glow`], 0, 0);
-    for (const [sheet, frame, x, y, o] of actors) {
-      if (sheet === 'fx_blood') sprite(ctx, sheet, frame, x, y, o);
-      else if (images[`${sheet}_glow`]) sprite(ctx, sheet, frame, x, y, { ...o, glow: true });
-    }
-  }
-  ctx.restore();
+  const mode = active ? state.light : 'on';
+  const canvas = Light.render({
+    room: { base: images[`room_${room}`], glow: images[`room_${room}_glow`], light: images[`room_${room}_light`] },
+    tint, time: t, levels: Light.lamps(mode, t, at7),
+    drawBehind: (c) => stains.forEach((a) => sprite(c, ...a)),
+    drawActors: (c) => actors.forEach((a) => sprite(c, ...a)),
+    drawGlow: (c) => actors.forEach(([sheet, frame, x, y, o]) => images[`${sheet}_glow`] && sprite(c, sheet, frame, x, y, { ...o, glow: true })),
+  });
+  ctx.drawImage(canvas, 75, top);
 }
 function stage(t) {
   const ctx = document.getElementById('stage').getContext('2d');
   ctx.drawImage(images.city, 0, 0);
-  for (const d of [1, -1, 0]) floor(ctx, state.room + d, 90 - d * 180, t, d === 0);
-  const g = ctx.createRadialGradient(320, 180, 90, 320, 180, 400);
+  for (const d of [1, -1, 0]) floor(ctx, state.room + d, 135 - d * 270, t, d === 0);
+  const g = ctx.createRadialGradient(480, 270, 190, 480, 270, 620);
   g.addColorStop(0, 'rgb(0 0 4 / 0)');
-  g.addColorStop(1, 'rgb(0 0 4 / .62)');
+  g.addColorStop(1, 'rgb(0 0 4 / .6)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 640, 360);
+  ctx.fillRect(0, 0, 960, 540);
 }
 
 const live = [];
@@ -164,21 +176,26 @@ function card(parent, w, h, scale, title, note, draw) {
   live.push((t) => { const x = c.getContext('2d'); x.clearRect(0, 0, w, h); draw(x, t); });
 }
 Promise.all(names.map(load)).then(() => {
-  for (const [room, place, name, note] of ROOMS) {
+  images.fx_raw = images.fx_blood;
+  dye();
+  for (const [index, [room, place, name, note, tint]] of ROOMS.entries()) {
     const s = SPRITES[`m_${room}`];
-    card('monsters', s.w, 164, 1.4, name, `${place} · ${note}`, (x, t) => {
+    card('monsters', s.w, 246, 0.95, name, `${place} · ${note}`, (x, t) => {
       const [, , list, fps] = MOVES[Math.floor(t / 2.4) % 5];
-      sprite(x, `m_${room}`, at(list, fps, t), s.x, 162);
+      sprite(x, `m_${room}`, at(list, fps, t), s.x, 244);
     });
-    const f = document.createElement('figure');
-    f.append(Object.assign(new Image(), { src: `sprites/room_${room}.png`, alt: place }), Object.assign(document.createElement('figcaption'), { textContent: place }));
-    document.getElementById('rooms').append(f);
+    card('rooms', 810, 270, 1, place, '', (x, t) => x.drawImage(Light.render({
+      room: { base: images[`room_${room}`], glow: images[`room_${room}_glow`], light: images[`room_${room}_light`] },
+      tint, time: t, levels: Light.lamps('on', t, index), drawActors() {},
+    }), 0, 0));
   }
-  for (const [, name, list, fps] of POSES) card('staff', 66, 48, 2, name, '', (x, t) => { sprite(x, 'staff', `man_${at(list, fps, t)}`, 17, 47); sprite(x, 'staff', `woman_${at(list, fps, t)}`, 48, 47); });
-  card('blood', 80, 78, 3, '터지는 순간', '', (x, t) => { const k = Math.floor(t * 10) % 14; if (k > 1) sprite(x, 'fx_blood', 'stain1', 38, 76); if (k < 4) sprite(x, 'fx_blood', `burst${k + 1}`, 38, 66); });
-  for (let i = 1; i <= 4; i++) card('blood', 80, 78, 3, `남는 자국 ${i}`, '', (x) => sprite(x, 'fx_blood', `stain${i}`, 38, 76));
-  card('shadow', 120, 104, 2.4, '괴물 퇴치', '', (x, t) => sprite(x, 'fx_shadow', ['death1', 'death1', 'death2', 'death3', 'death4', ''][Math.floor(t * 6) % 6], 58, 102));
-  card('shadow', 120, 104, 2.4, '폭주가 터질 때', '', (x, t) => sprite(x, 'fx_shadow', ['blast1', 'blast1', 'blast2', 'blast3', 'blast3', 'blast4', ''][Math.floor(t * 7) % 7], 58, 102));
+  for (const [id, name, list, fps] of POSES) card('staff', 134, 90, 2, name, '', (x, t) => { sprite(x, 'staff', `man_${at(list, fps, t)}`, 34, 88); sprite(x, 'staff', `woman_${at(list, fps, t)}`, 101, 88); });
+  const blood = SPRITES.fx_blood;
+  card('blood', blood.w, blood.h, 1.8, '터지는 순간', '', (x, t) => { const k = Math.floor(t * 9) % 16; if (k > 1) sprite(x, 'fx_blood', 'wall1', blood.x, blood.h); if (k < 4) sprite(x, 'fx_blood', `burst${k + 1}`, blood.x, blood.h - 10); });
+  for (const [kind, label] of [['wall', '벽 자국'], ['pool', '바닥']]) for (let i = 1; i <= 4; i++) card('blood', blood.w, blood.h, 1.8, `${label} ${i}`, '', (x) => sprite(x, 'fx_blood', `${kind}${i}`, blood.x, blood.h));
+  const shade = SPRITES.fx_shadow;
+  card('shadow', shade.w, shade.h, 1.5, '괴물 퇴치', '', (x, t) => sprite(x, 'fx_shadow', ['death1', 'death1', 'death2', 'death3', 'death4', ''][Math.floor(t * 6) % 6], shade.x, shade.h));
+  card('shadow', shade.w, shade.h, 1.5, '폭주가 터질 때', '', (x, t) => sprite(x, 'fx_shadow', ['blast1', 'blast1', 'blast2', 'blast3', 'blast3', 'blast4', ''][Math.floor(t * 7) % 7], shade.x, shade.h));
   (function loop(ms) { const t = ms / 1000; stage(t); live.forEach((d) => d(t)); requestAnimationFrame(loop); })(0);
   document.body.dataset.ready = 1;
 });

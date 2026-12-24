@@ -58,8 +58,8 @@ def cuts(prof, p, length):
     return line[::-1]
 
 
-def snap(rgb, p):
-    """도트마다 가운데 부분의 중앙값을 뽑는다"""
+def snap(rgb, p, eyes=False):
+    """도트마다 가운데 부분의 중앙값을 뽑는다. eyes 는 흰자 속 작은 동공이 사라지지 않게 지킨다"""
     ys = cuts(edge_profile(rgb, 0), p, rgb.shape[0])
     xs = cuts(edge_profile(rgb, 1), p, rgb.shape[1])
     out = np.zeros((len(ys) - 1, len(xs) - 1, 3), np.uint8)
@@ -68,6 +68,19 @@ def snap(rgb, p):
         for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
             mx = max(0, (x1 - x0) // 4)
             out[j, i] = np.median(rgb[y0 + my : y1 - my, x0 + mx : x1 - mx].reshape(-1, 3), axis=0)
+    if eyes:
+        from scipy import ndimage
+
+        low, high = rgb.min(2), rgb.max(2)
+        label, n = ndimage.label(high < 110)
+        for k, box in enumerate(ndimage.find_objects(label)):
+            size = (label[box] == k + 1).sum()
+            if not 12 <= size <= 160:
+                continue
+            around = tuple(slice(max(0, s.start - 4), s.stop + 4) for s in box)
+            if np.median(low[around][label[around] != k + 1]) > 225:
+                y, x = ndimage.center_of_mass(label[box] == k + 1)
+                out[np.searchsorted(ys, box[0].start + y, 'right') - 1, np.searchsorted(xs, box[1].start + x, 'right') - 1] = 8
     return out
 
 
@@ -81,6 +94,22 @@ f6dccf dcbbae b18f88 a8a6a3
 12291f 1d4a35 2f8052 5cc06a a6e86a dcf7a8
 12303a 1d5a62 35a09c 86e0d2
 """.split()
+FIRST = range(len(PALETTE))  # 괴물과 효과는 승인받은 이 색만 쓴다
+PALETTE += 'ecdcd6 cdb7b8 a08d96 74646f a8646e ffffff 675d5c 4f4849'.split()  # 창백한 피부 4단계, 입술, 흰자와 셔츠, 스타킹 2단계
+SKIN = range(len(FIRST), len(PALETTE))
+HUES = {  # 방마다 하나씩: 어두운 색에서 달아오른 흰빛까지
+    'office': '14263f 28588f 4f9df0 a9d3ff e8f6ff',
+    'meeting': '24124d 5428ad 8a4dff b994ff e6d6ff',
+    'pantry': '4a3608 a87a14 ffd84a ffe98f fff6c8',
+    'server': '063a1e 0f8a44 2dff7a 94ffb9 d8ffe4',
+    'lounge': '4a0c30 a81e68 ff3fa0 ff8cc8 ffd9ec',
+    'archive': '4a2208 a8540f ff9430 ffbd78 ffe6c0',
+    'executive': '47060f a00f22 ff2438 ff7a78 ffd0cc',
+}
+HUE = {}
+for room, tones in HUES.items():
+    HUE[room] = range(len(PALETTE), len(PALETTE) + 5)
+    PALETTE += tones.split()
 COLORS = np.array([[int(c[i : i + 2], 16) for i in (0, 2, 4)] for c in PALETTE], np.float32)
 
 
@@ -95,17 +124,18 @@ def lab(rgb):
 COLORS_LAB = lab(COLORS)
 
 
-def quantize(rgb):
-    """가장 가까운 팔레트 번호"""
+def quantize(rgb, allowed=FIRST):
+    """허용한 색 중 가장 가까운 팔레트 번호"""
+    allowed = np.array(list(allowed))
     flat = lab(rgb).reshape(-1, 1, 3)
-    out = np.concatenate([((part - COLORS_LAB) ** 2).sum(2).argmin(1) for part in np.array_split(flat, max(1, len(flat) // 50000))])
-    return out.reshape(rgb.shape[:2])
+    out = np.concatenate([((part - COLORS_LAB[allowed]) ** 2).sum(2).argmin(1) for part in np.array_split(flat, max(1, len(flat) // 50000))])
+    return allowed[out].reshape(rgb.shape[:2])
 
 
 CLEAR = -1
 
 
-def indexed(rgb):
+def indexed(rgb, allowed=FIRST):
     """분홍 배경을 투명으로 빼고 팔레트 번호로 바꾼다"""
     c = rgb.astype(int)
     pink = np.minimum(c[..., 0], c[..., 2]) - c[..., 1]
@@ -113,7 +143,7 @@ def indexed(rgb):
     spill = (pink > 12) & (pink <= 70)
     clean[..., 0] -= np.where(spill, pink, 0)
     clean[..., 2] -= np.where(spill, pink, 0) * 3 // 4
-    return np.where(pink > 70, CLEAR, quantize(np.clip(clean, 0, 255)))
+    return np.where(pink > 70, CLEAR, quantize(np.clip(clean, 0, 255), allowed))
 
 
 # ── 크기 ────────────────────────────────────────────────────────
