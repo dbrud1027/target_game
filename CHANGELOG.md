@@ -2,6 +2,31 @@
 
 수정할 때마다 `npm run save` 가 맨 위에 기록을 추가합니다.
 
+## 2026-12-24 21:25 · OVERTIME 타이틀 화면 시안: 일러스트, 로고, START 버튼 3개씩과 조합해 보는 화면(/titles.html). 피 색을 그림과 코드에서 하나로 통일
+
+- 기획자가 타이틀로 쓸 시안을 고를 수 있게. 고른 조합만 게임에 넣는다
+- 파일
+  - 수정: `CLAUDE.md`
+  - 수정: `art/build.py`
+  - 수정: `art/prompts.mjs`
+  - 수정: `public/src/skin.js`
+  - 추가: `public/titles.html`
+  - 추가: `public/titles/logo_1.png`
+  - 추가: `public/titles/logo_2.png`
+  - 추가: `public/titles/logo_3.png`
+  - 추가: `public/titles/start_1.png`
+  - 추가: `public/titles/start_2.png`
+  - 추가: `public/titles/start_3.png`
+  - 추가: `public/titles/title_1.png`
+  - 추가: `public/titles/title_1_eye.png`
+  - 추가: `public/titles/title_1_glow.png`
+  - 추가: `public/titles/title_2.png`
+  - 추가: `public/titles/title_2_eye.png`
+  - 추가: `public/titles/title_2_glow.png`
+  - 추가: `public/titles/title_3.png`
+  - 추가: `public/titles/title_3_eye.png`
+  - 추가: `public/titles/title_3_glow.png`
+
 ## 2026-12-24 21:19 · 확정된 도트 그래픽을 게임에 적용: 얼굴 없는 브이라인 직원, 층마다 다른 괴물 7종, 방마다 다른 조명, 네온 파란 피, 옥상과 땅. 피격 범위를 그림 윤곽과 똑같이 맞추고 잡힌 직원이 괴물 손에 들리게 함
 
 - 기획자가 시안을 확정해 게임에 반영. 팔이 길어져 어려워진 만큼 붙잡는 시간을 1.4~0.4초에서 2.1~0.7초로 늘려 난이도 유지(봇 60판 도달 레벨: 초보 2→2, 보통 4→4, 숙련 8→7)

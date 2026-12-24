@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OVERTIME 타이틀 시안</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: #050609; color: #e6e5df; font: 15px/1.5 "Malgun Gothic", system-ui, sans-serif; padding: 16px 16px 40px; }
+    #stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, (100vh - 210px) * 16 / 9); min-width: min(100%, 560px); margin: 0 auto; overflow: hidden; background: #000; container-type: inline-size; }
+    #stage:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; }
+    canvas, #start { image-rendering: pixelated; }
+    canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+    #start { z-index: 1; position: absolute; padding: 0; border: 0; background: 0 0 / 100% 200% no-repeat; cursor: pointer; transform: translateX(-50%); }
+    #start:hover, #start:focus-visible { background-position: 0 100%; outline: none; }
+    #stage::after { content: ''; position: absolute; inset: 88% 0 0; background: linear-gradient(transparent, rgb(3 4 8 / .85)); pointer-events: none; }
+    .hint { z-index: 1; position: absolute; bottom: 1.6%; font-size: 1.25cqw; color: #b5b9be; text-shadow: 0 0 .4cqw #000, 0 0 .4cqw #000; pointer-events: none; }
+    .hint b { color: #f2efe8; }
+    #out { z-index: 2; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
+    #out.on { opacity: 1; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 24px; max-width: 1400px; margin: 14px auto 0; }
+    fieldset { border: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-width: 0; }
+    legend { font-weight: 700; margin-bottom: 6px; }
+    label { position: relative; display: block; border: 2px solid #2f3541; border-radius: 4px; background: #12151c; cursor: pointer; overflow: hidden; }
+    label:hover { border-color: #767d8a; }
+    label:has(:checked) { border-color: #f2efe8; }
+    label:has(:focus-visible) { outline: 2px solid #f2efe8; outline-offset: 2px; }
+    input { position: absolute; opacity: 0; }
+    label i { display: block; height: 72px; background: center / contain no-repeat; image-rendering: pixelated; }
+    [data-kind="logo"] i { background-size: 88% auto; }
+    [data-kind="start"] label { display: grid; place-items: center; }
+    [data-kind="start"] i { width: 80%; height: auto; aspect-ratio: 3; background: 0 0 / 100% 200% no-repeat; }
+    [data-kind="start"] label:hover i { background-position: 0 100%; }
+    label span { position: absolute; left: 6px; top: 2px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+    p { max-width: 1400px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+    #pick { font-size: 17px; font-weight: 700; }
+    #full { font: inherit; color: inherit; background: #1a1e27; border: 1px solid #4a5160; border-radius: 4px; padding: 4px 14px; cursor: pointer; }
+    #full:hover, #full:focus-visible { border-color: #f2efe8; outline: none; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="view" width="960" height="540"></canvas>
+    <button type="button" id="start" aria-label="START"></button>
+    <div class="hint" style="left: 1.5%"><b>휠</b> 층 이동 &nbsp; <b>좌클릭</b> 발사 &nbsp; <b>ESC</b> 일시정지</div>
+    <div class="hint" style="right: 1.5%">최고 기록: 레벨 3</div>
+    <div id="out"></div>
+  </div>
+  <p><span id="pick"></span><button type="button" id="full">전체화면으로 보기</button></p>
+  <form id="choices"></form>
+  <script type="module">
+    const KINDS = [['title', '일러스트'], ['logo', '로고'], ['start', 'START 버튼']];
+    // 일러스트마다 비워 둔 자리에 맞춘 로고와 버튼의 위치(도트): 가운데 x, 위쪽 y
+    const PLACE = { 1: { logo: [480, 6], start: [480, 458] }, 2: { logo: [244, 18], start: [244, 186] }, 3: { logo: [480, 16], start: [480, 482] } };
+    const $ = (id) => document.getElementById(id);
+    const ctx = $('view').getContext('2d');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const images = {};
+    await Promise.all([1, 2, 3].flatMap((n) => [`title_${n}`, `title_${n}_glow`, `title_${n}_eye`, `logo_${n}`, `start_${n}`]).map(async (name) => {
+      images[name] = Object.assign(new Image(), { src: `titles/${name}.png` });
+      await images[name].decode();
+    }));
+    const lids = [0, 1, 2, 3].map((n) => { // 감은 눈: 눈 모양 그대로 어둡게
+      if (!n) return null;
+      const lid = Object.assign(document.createElement('canvas'), { width: 960, height: 540 });
+      const c = lid.getContext('2d');
+      c.drawImage(images[`title_${n}_eye`], 0, 0);
+      c.globalCompositeOperation = 'source-in';
+      c.fillStyle = '#12151c';
+      c.fillRect(0, 0, 960, 540);
+      return lid;
+    });
+
+    const saved = location.hash.match(/^#([123])-([123])-([123])$/)?.slice(1).map(Number) ?? [1, 1, 1];
+    const pick = { title: saved[0], logo: saved[1], start: saved[2] };
+    for (const [kind, name] of KINDS) {
+      const set = document.createElement('fieldset');
+      set.dataset.kind = kind;
+      set.innerHTML = `<legend>${name}</legend>` + [1, 2, 3].map((n) => `<label><input type="radio" name="${kind}" value="${n}" ${pick[kind] === n ? 'checked' : ''} aria-label="${name} ${n}"><i style="background-image: url(titles/${kind}_${n}.png)"></i><span>${n}</span></label>`).join('');
+      $('choices').append(set);
+    }
+    function apply() {
+      const button = images[`start_${pick.start}`];
+      const [x, y] = PLACE[pick.title].start;
+      Object.assign($('start').style, { left: `${x / 9.6}%`, top: `${y / 5.4}%`, width: `${button.width / 9.6}%`, height: `${button.height / 2 / 5.4}%`, backgroundImage: `url(titles/start_${pick.start}.png)` });
+      $('pick').textContent = `지금 조합: ${KINDS.map(([kind, name]) => `${name} ${pick[kind]}`).join(' · ')}`;
+      history.replaceState(null, '', `#${pick.title}-${pick.logo}-${pick.start}`);
+    }
+    $('choices').addEventListener('change', (e) => { pick[e.target.name] = Number(e.target.value); apply(); });
+    $('full').addEventListener('click', () => $('stage').requestFullscreen());
+    $('start').addEventListener('click', () => { $('out').classList.add('on'); setTimeout(() => { location.href = './'; }, 550); });
+    addEventListener('pageshow', () => $('out').classList.remove('on')); // 뒤로 가기로 돌아왔을 때
+
+    const rain = Array.from({ length: 70 }, (_, i) => ({ x: (i * 137) % 1000, y: (i * 211) % 560, v: 300 + ((i * 53) % 160) }));
+    function draw(ms) {
+      const t = still ? 2 : ms / 1000;
+      const n = pick.title;
+      const beat = t % 8; // 8초마다 불이 두 번 깜박이다 나간다. 모니터와 괴물의 눈만 남는다
+      const dark = beat > 6.2 && beat < 6.3 ? 0.55 : beat > 6.75 && beat < 7.7 ? 0.9 : 0;
+      ctx.drawImage(images[`title_${n}`], 0, 0);
+      if (n === 3 && !still) {
+        ctx.fillStyle = 'rgb(148 154 164 / .5)';
+        for (const r of rain) {
+          const y = (r.y + t * r.v) % 560;
+          for (let k = 0; k < 6; k++) ctx.fillRect(Math.round(r.x - y * 0.3) - (k >> 1), Math.round(y) + k - 10, 1, 1);
+        }
+      }
+      if (dark) {
+        ctx.fillStyle = `rgb(3 4 8 / ${dark})`;
+        ctx.fillRect(0, 0, 960, 540);
+        ctx.drawImage(images[`title_${n}_glow`], 0, 0);
+        ctx.drawImage(images[`title_${n}_eye`], 0, 0);
+      } else if (t % 4.7 < 0.13) ctx.drawImage(lids[n], 0, 0);
+      const logo = images[`logo_${pick.logo}`];
+      const [x, y] = PLACE[n].logo;
+      ctx.globalAlpha = dark > 0.6 ? 0.35 : 1;
+      ctx.drawImage(logo, Math.round(x - logo.width / 2), y);
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    }
+    apply();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

@@ -10,7 +10,7 @@ const FONT = '"Malgun Gothic", sans-serif';
 const W = FLOOR.w * DOT;
 const H = FLOOR.h * DOT;
 const GROUND = (FLOOR.h - FLOOR.base) * DOT; // 층 그림 안의 바닥선
-export const BLOOD = '#00aeff'; // 피에만 쓰는 색
+export const BLOOD = '#00a8ff'; // 피에만 쓰는 색
 
 const rect = (ctx, color, x, y, w, h) => {
   ctx.fillStyle = color;

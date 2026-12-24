@@ -189,7 +189,7 @@ ${FLAT}`,
   logo_3: {
     size: '3840x1280', refs: ['raw:fx_blood'],
     prompt: `${LOGO}
-Idea: beautiful cruelty. Wide, clean, elegant pale-white slab letters like a company nameplate, cut diagonally by three long claw marks through the middle, the cut pieces slightly shifted. One single flat splash of vivid neon blue blood (#00aeff, one flat colour, no shading) hits the letters T and I and drips down in long thin lines.
+Idea: beautiful cruelty. Wide, clean, elegant pale-white slab letters like a company nameplate, cut diagonally by three long claw marks through the middle, the cut pieces slightly shifted. One single flat splash of vivid neon blue blood (#00a8ff, one flat colour, no shading) hits the letters T and I and drips down in long thin lines.
 ${TITLE_STYLE}
 Each big pixel is exactly 8 real pixels wide.
 ${FLAT}`,

@@ -12,6 +12,7 @@ import pixelize as px
 
 OUT = px.ROOT / 'public' / 'sprites'
 SRC = px.ROOT / 'public' / 'src'
+TITLES = px.ROOT / 'public' / 'titles'  # 타이틀 시안. 게임이 불러오지 않도록 따로 둔다
 ROOMS = ['office', 'meeting', 'pantry', 'server', 'lounge', 'archive', 'executive']
 STAFF = ['idle', 'walk1', 'walk2', 'work1', 'work2', 'talk', 'run1', 'run2', 'freeze', 'grab1', 'grab2', 'sick', 'convulse', 'transform', 'fallen']
 STAFF_DOT = {'man': 9.1, 'woman': 8.95}  # 원본에서 도트 하나의 크기. 남자가 여자보다 조금 크게
@@ -303,7 +304,65 @@ def staff():
     return pack('staff', images, names, len(STAFF), glow, close=1, grow=1, step=1)
 
 
+# 창에 비친 괴물의 눈 자리, 정전 때도 켜져 있는 모니터가 나오기 시작하는 높이
+TITLE_EYE = {'title_1': ((490, 224), 0), 'title_2': ((686, 205), 280), 'title_3': ((738, 270), 285)}
+
+
+def title(name):
+    """타이틀 일러스트. 모니터와 괴물의 눈은 불이 나가도 빛나도록 따로 뽑는다"""
+    from scipy.ndimage import label
+
+    hue = px.HUE['office']
+    a = tidy(px.quantize(shrink(name, 960, 540), [*range(GREYS), *hue, *px.SKIN[:3]]))
+    if name == 'title_2':
+        a[40:112, 40:424] = np.bincount(a[20:36, 40:424].ravel()).argmax()  # 로고 자리의 꺼진 전등을 지운다
+    (x, y), top = TITLE_EYE[name]
+    box = np.zeros(a.shape, bool)
+    box[y - 14 : y + 15, x - 14 : x + 15] = True
+    part, n = label(box & ((a >= 10) & (a != px.SKIN[1]) & (a != px.SKIN[2])), structure=np.ones((3, 3)))
+    eye = part == 1 + int(np.argmax([(part == k).sum() for k in range(1, n + 1)]))
+    a = np.where(eye & (a < GREYS), GREYS - 1, a)
+    part, n = label(np.isin(a, hue[1:]), structure=np.ones((3, 3)))
+    lit = [k for k in range(1, n + 1) if np.isin(a[part == k], hue[1:3]).sum() >= 8]  # 셔츠 깃처럼 밝기만 한 조각은 뺀다
+    screens = np.isin(part, lit)
+    screens[:top] = False
+    px.to_image(a).save(TITLES / f'{name}.png', optimize=True)
+    px.to_image(np.where(screens, a, px.CLEAR)).save(TITLES / f'{name}_glow.png', optimize=True)
+    px.to_image(np.where(eye, a, px.CLEAR)).save(TITLES / f'{name}_eye.png', optimize=True)
+    return {}
+
+
+def logo(name):
+    a = px.indexed(px.snap(px.load(name), 8))
+    if name == 'logo_2':  # 검은 그림자 손이 검은 배경에 묻히지 않게
+        a = tone(a, {0: 4, 1: 5, 2: 5, 3: 6, 4: 6, 5: 7, NAVY: 6})
+    if name == 'logo_3':  # 발톱 자국은 글자를 실제로 도려내고, 피는 게임과 같은 파랑 한 가지로
+        blue = np.isin(a, [19, 20, 21, 25, 26])
+        a = np.where(blue, NEON_BLOOD, np.where((a < 9) | np.isin(a, [18, NAVY, NAVY + 1]), px.CLEAR, a))
+    ys, xs = np.nonzero(a != px.CLEAR)
+    px.to_image(a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]).save(TITLES / f'{name}.png', optimize=True)
+    return {}
+
+
+def buttons(name):
+    """START 버튼 세 벌. 한 장의 위 절반은 평소, 아래 절반은 마우스를 올렸을 때"""
+    a = px.indexed(px.snap(px.load(name), 6), [*range(GREYS), *px.HUE['office']])
+    parts = [img for img, _ in px.split(a, 3, 2)]
+    for k in range(3):
+        pair = parts[k * 2 : k * 2 + 2]
+        h, w = max(p.shape[0] for p in pair), max(p.shape[1] for p in pair)
+        sheet = np.full((h * 2, w), px.CLEAR)
+        for i, p in enumerate(pair):
+            left = (w - p.shape[1]) // 2
+            sheet[(i + 1) * h - p.shape[0] : (i + 1) * h, left : left + p.shape[1]] = p
+        px.to_image(sheet).save(TITLES / f'start_{k + 1}.png', optimize=True)
+    return {}
+
+
 def job(name):
+    for start, make in (('title_', title), ('logo_', logo), ('start_', buttons)):
+        if name.startswith(start):
+            return make(name)
     if name == 'staff':
         return staff()
     if name == 'lamps':
@@ -336,6 +395,7 @@ def write(path, note, name, data):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
+    TITLES.mkdir(exist_ok=True)
     names = sys.argv[1:] or ['staff', 'lamps', *[f'm_{r}' for r in ROOMS], *[f'room_{r}' for r in ROOMS], 'fx_blood', 'fx_shadow', 'city', 'roof', 'ground', 'shutter']
     sheets, hits = read(SRC / 'sheets.js'), read(SRC / 'hitmasks.js')
     with Pool(8) as pool:
